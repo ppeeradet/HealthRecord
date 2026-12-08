@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="teal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Health">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b8f79">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" id="touch" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>Health Record</title>
+<style>
+:root{color-scheme:light;--ink:#3a2140;--mute:#7d6383;--card:#fff;--good:#14683a;--goodbg:#d5f6e0;--warn:#8a4a00;--warnbg:#ffedbd;--bad:#b3123b;--badbg:#ffdbe3}
+:root[data-theme=teal]{--bg:#eefaf7;--line:#c8ebe2;--acc:#087a68;--acc2:#35bfa6;--soft:#dcf4ee;--ink:#12302b;--mute:#52706a;--head:linear-gradient(135deg,#0b8f79,#2a9fd6)}
+:root[data-theme=blue]{--bg:#eef7ff;--line:#cbe6ff;--acc:#0b6fd0;--acc2:#4fb2ff;--soft:#dff0ff;--ink:#14284a;--mute:#546c8c;--head:linear-gradient(135deg,#2f8fff,#33d1c9)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"Sarabun",system-ui,sans-serif;padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+header{background:var(--head);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 14px 14px;border-radius:0 0 26px 26px}
+.who{max-width:520px;margin:0 auto;display:flex;gap:12px;align-items:center}
+.who img{width:56px;height:56px;border-radius:50%;border:3px solid #fff;object-fit:cover;background:#fff}
+.who h1{margin:0;font-size:24px;line-height:1.2;text-shadow:0 1px 3px rgb(0 0 0/.25)}
+.who p{margin:0;font-size:14px;text-shadow:0 1px 3px rgb(0 0 0/.3)}
+.who .grow{flex:1;min-width:0}
+.who button{background:rgb(255 255 255/.92);border:0;border-radius:99px;width:42px;height:42px;padding:0;font-size:19px}
+main{max-width:520px;margin:0 auto;padding:12px 14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:9px 14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.tap:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.5}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 8px;color:var(--acc)}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;min-width:0;padding:11px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
+input[type=date]{-webkit-appearance:none;appearance:none;min-height:48px}
+input.big{font-size:24px;font-weight:700}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.primary{width:100%;background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700;font-size:18px;padding:13px;margin-top:14px}
+.hint{font-size:13px;color:var(--mute);margin-top:6px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.tile{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:10px 6px;text-align:center}
+.tile b{display:block;font-size:26px;color:var(--acc);font-variant-numeric:tabular-nums;line-height:1.25}
+.tile span{display:block;font-size:12px;color:var(--mute)}
+.sizes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.sizes button{text-align:left;background:var(--soft);padding:10px 12px}
+.sizes b{display:block;font-size:22px;overflow-wrap:anywhere}
+.sizes span{display:block;font-size:12px;color:var(--mute)}
+.sizes .old{background:var(--warnbg);border-color:#ffd36b}.sizes .old span{color:var(--warn)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:2px dotted var(--line);font-size:15px}
+li:first-child{border-top:0}
+li>span:first-child{min-width:0;overflow-wrap:anywhere}
+li>span:last-child{text-align:right;flex:0 0 auto;max-width:52%}
+li.tap{cursor:pointer}
+small{color:var(--mute);display:block}
+.tag{border-radius:99px;padding:2px 10px;font-size:12px;white-space:nowrap}
+.ok{background:var(--goodbg);color:var(--good)}.soon{background:var(--warnbg);color:var(--warn)}.over{background:var(--badbg);color:var(--bad)}.none{background:var(--soft);color:var(--mute)}
+.seg{display:flex;gap:6px;margin-bottom:10px}.seg button{flex:1;font-size:14px;padding:7px 4px}
+[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.chips button{padding:5px 12px;font-size:14px;border-radius:99px}
+.docbox{overflow:auto;max-height:75vh;border-radius:12px}.docbox img{display:block;width:100%;cursor:zoom-in}.docbox img.zoom{width:250%;max-width:none;cursor:zoom-out}
+.link{border:0;background:none;color:var(--acc);padding:8px 0 0;font-size:14px;font-weight:600}
+.danger{color:var(--bad);border-color:var(--badbg)}
+svg{width:100%;height:auto;display:block;touch-action:manipulation}
+svg text{font-size:11px;fill:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:12px;color:var(--mute);margin-top:4px}.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:8px 4px;text-align:right;border-top:2px dotted var(--line)}th{font-size:13px;color:var(--mute);border-top:0}th:first-child,td:first-child{text-align:left}
+.ins h3{font-size:14px;margin:10px 0 4px;color:var(--acc)}.ins dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}.ins dt{color:var(--mute);font-size:14px}.ins dd{margin:0;font-weight:600;overflow-wrap:anywhere}.ins a{color:var(--acc)}.ins .row button{flex:1}
+.cmp{overflow-x:auto}.cmp table{font-size:13px}.cmp th,.cmp td{padding:6px 3px;vertical-align:top}.cmp td:first-child{color:var(--mute)}
+.lim{border-top:2px dotted var(--line);padding:8px 0}.lim em{display:block;font-style:normal;font-weight:700;margin-bottom:2px}.kv{display:flex;justify-content:space-between;gap:12px;padding:2px 0}.kv span{color:var(--mute)}.kv b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.kv em{color:var(--ink,inherit);margin:0}.lim small{font-size:12px}
+small.en{color:var(--acc)}
+.sos{background:var(--soft)}.sos dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}.sos dt{color:var(--mute);font-size:14px}.sos dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.sos a{color:var(--acc);white-space:nowrap}
+button.back{width:auto;margin:0 0 10px;padding:8px 16px}.ins details{margin-top:10px}
+.count{font-size:13px;color:var(--mute);text-align:right}.count.over{color:#c62828;font-weight:600}
+details>summary{cursor:pointer;color:var(--acc);font-weight:600}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--line);display:flex;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;background:none;padding:6px 0;font-size:12px;color:var(--mute);border-radius:14px}
+nav button i{display:block;font-style:normal;font-size:22px}
+nav button[aria-pressed=true]{background:var(--soft);color:var(--acc)}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(82px + env(safe-area-inset-bottom));max-width:490px;margin:0 auto;background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px}
+#toast[hidden]{display:none}
+td.out{color:var(--bad);font-weight:700}.lab td,.lab th{white-space:nowrap;font-size:14px}.lab td:first-child{white-space:normal}.lab tr.tap{cursor:pointer}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.grid2>div{min-width:0}
+</style>
+</head>
+<body>
+<header><div class="who">
+  <img id="avatar" src="icon-180.png" alt="">
+  <div class="grow"><h1>Health Record</h1><p id="age"></p></div>
+  <button id="themeBtn" aria-label="สลับธีม">🎨</button>
+  <button id="gear" aria-label="ตั้งค่า">⚙️</button>
+</div></header>
+<main id="view" aria-live="polite"></main>
+<div id="toast" hidden role="status"></div>
+<nav id="nav"></nav>
+<script src="calc.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
