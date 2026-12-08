@@ -22,7 +22,7 @@
 3. **Deploy > New deployment > Web app** ตั้ง Execute as: **Me**, Who has access: **Anyone** แล้วอนุญาตสิทธิ์
 4. คัดลอกลิงก์ที่ลงท้าย `/exec`
 5. repo บน GitHub > **Settings > Pages** เลือก Deploy from a branch, `main`, `/ (root)`
-6. เปิดหน้าเว็บ ใส่ลิงก์และรหัส
+6. เปิดหน้าเว็บ ใส่ลิงก์และรหัส (ช่องลิงก์ = username, รหัส = password ให้ตัวจัดการรหัสผ่านบันทึก/เติมได้)
 7. iPhone: Safari > Share > **Add to Home Screen** (แล้วใส่ลิงก์และรหัสอีกครั้งในไอคอนนั้น)
 
 ## ข้อจำกัดด้านความปลอดภัย
@@ -35,3 +35,8 @@
 
 - Apps Script: วางโค้ดใหม่ แล้ว **Deploy > Manage deployments > Edit > New version**
 - หน้าเว็บ: เปลี่ยน `?v=` ใน index.html และ `VERSION` ใน app.js ให้ตรงกัน
+
+## สถานะ
+
+- เวอร์ชัน 4 (9 ธ.ค. 2026): หน้าลงชื่อเข้าใช้รองรับตัวจัดการรหัสผ่าน แก้เฉพาะหน้าเว็บ ไม่แตะ Apps Script / Sheet
+- ยังไม่ได้ทดสอบ: การบันทึกและเติมอัตโนมัติบน iPhone จริง

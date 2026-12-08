@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '1';
+const VERSION = '4';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -544,9 +544,9 @@ async function markPaid(btn) {
 
 function setup() {
   $('#view').innerHTML = `<form class="card" id="f"><h2>ตั้งค่าครั้งแรก</h2>
-  <label for="url">ลิงก์ Web app จาก Apps Script</label><input id="url" type="url" required placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
-  <label for="key">รหัส (APP_KEY)</label><input id="key" type="password" required autocomplete="new-password">
-  <button class="primary">เชื่อมต่อ</button><div class="hint">เก็บไว้ในเครื่องนี้เท่านั้น</div></form>`;
+  <label for="url">ลิงก์ Web app จาก Apps Script</label><input id="url" name="username" type="text" inputmode="url" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="https://script.google.com/macros/s/…/exec">
+  <label for="key">รหัส (APP_KEY)</label><input id="key" name="password" type="password" autocomplete="current-password" required>
+  <button class="primary">เชื่อมต่อ</button><div class="hint">เก็บไว้ในเครื่องนี้ ถ้ามือถือถามให้บันทึกรหัสผ่าน กดบันทึกได้ เครื่องใหม่จะเติมให้</div></form>`;
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const url = $('#url').value.trim();
