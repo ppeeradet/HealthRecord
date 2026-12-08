@@ -1,4 +1,4 @@
-# Health Record
+# Health Rec
 
 เว็บติดตามข้อมูลสุขภาพส่วนตัว เก็บข้อมูลใน Google Sheet ส่วนตัว
 หน้าเว็บอยู่บน GitHub Pages ส่วนอ่าน/เขียนข้อมูลผ่าน Google Apps Script

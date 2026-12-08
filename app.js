@@ -46,7 +46,7 @@ async function api(action, body = {}) {
   const out = await res.json();
   if (!out.ok) throw new Error(out.error);
   // แอปอื่นของเจ้าของอยู่โดเมนเดียวกันและตอบรูปแบบคล้ายกัน ต้องไม่รับข้อมูลผิดแอป
-  if (out.app !== 'healthrecord') throw new Error('ลิงก์นี้ไม่ใช่ Web app ของ Health Record');
+  if (out.app !== 'healthrecord') throw new Error('ลิงก์นี้ไม่ใช่ Web app ของ Health Rec');
   S.data = out.data; store.set('data', out.data); S.synced = new Date();
   return out;
 }
