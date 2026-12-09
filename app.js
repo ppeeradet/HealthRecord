@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '11';
+const VERSION = '12';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -91,12 +91,24 @@ function field(f, v) {
   return `${lab}<input id="${id}" ${type === 'number' ? 'inputmode="decimal"' : ''} value="${esc(v)}">`;
 }
 const placeList = kind => uniq([...PLACES, ...rows(kind).map(r => r.place)]);
+// รายละเอียดนัดเก็บเป็นบรรทัด "หัวข้อ: ค่า" ในช่องหมายเหตุ (ไม่ต้องเพิ่มคอลัมน์ใน Sheet)
+const APPT_FIELDS = [['atime', 'เวลา', 'นัด: เวลา'], ['aroom', 'จุดนัด', 'นัด: จุดนัด / ห้อง'], ['adoctor', 'แพทย์', 'นัด: แพทย์'], ['aprep', 'เตรียมตัว', '⚠️ นัด: การเตรียมตัว (งดอาหาร ฯลฯ)'], ['atests', 'ตรวจ', 'นัด: รายการตรวจ (คั่นด้วย ,)', 'textarea'], ['atel', 'โทร', 'นัด: เบอร์ติดต่อ', 'tel']];
+function parseAppt(note) {
+  const info = {}, rest = [];
+  for (const line of String(note || '').split('\n')) {
+    const m = /^\s*([^:]+):\s*(.*)$/.exec(line), f = m && APPT_FIELDS.find(x => x[1] === m[1]);
+    if (f) info[f[0]] = m[2].trim(); else rest.push(line);
+  }
+  return { info, rest: rest.join('\n').trim() };
+}
+const joinAppt = (info, rest) => [...APPT_FIELDS.filter(([k]) => info[k]).map(([k, n]) => `${n}: ${info[k].replace(/\s*\n\s*/g, ' ')}`), rest].filter(Boolean).join('\n');
+
 const FORMS = {
   body: () => [['date', 'วันที่', 'date'], ['weight', 'น้ำหนัก (กก.)', 'number'], ['sys', 'ความดันตัวบน', 'number'], ['dia', 'ความดันตัวล่าง', 'number'], ['pulse', 'ชีพจร', 'number'], ['place', 'วัดที่ไหน / เครื่องไหน', 'select', placeList('body')], ['note', 'หมายเหตุ']],
   lab: () => [['date', 'วันที่ตรวจ', 'date'], ['test', 'รายการ', 'select', uniq([...TESTS.map(t => t[0]), ...rows('lab').map(r => r.test)])], ['value', 'ค่า', 'number'], ['unit', 'หน่วย'], ['low', 'ช่วงอ้างอิง ต่ำสุด', 'number'], ['high', 'ช่วงอ้างอิง สูงสุด', 'number'], ['place', 'แล็บ', 'select', placeList('lab')], ['note', 'หมายเหตุ']],
   exercise: () => [['date', 'วันที่', 'date'], ['type', 'กิจกรรม', 'select', uniq([...EXERCISES, ...rows('exercise').map(r => r.type)])], ['minutes', 'เวลา (นาที)', 'number'], ['distance', 'ระยะทาง (ม.) ถ้ามี', 'number'], ['note', 'หมายเหตุ / อาการ']],
   med: () => [['name', 'ชื่อยา / อาหารเสริม'], ['dose', 'ขนาด'], ['how', 'วิธีใช้'], ['date', 'วันที่เริ่ม', 'date'], ['stop', 'วันที่หยุด (ถ้าหยุดแล้ว)', 'date'], ['note', 'หมายเหตุ']],
-  medical: () => [['type', 'ประเภท', 'select', uniq([...MED_TYPES, ...rows('medical').map(r => r.type)])], ['date', 'วันที่', 'date'], ['title', 'เรื่อง / ผลโดยย่อ'], ['place', 'โรงพยาบาล / แพทย์'], ['treatment', 'การรักษา / คำสั่งแพทย์', 'textarea'], ['cost', 'ค่าใช้จ่าย (บาท)', 'number'], ['next', 'นัดครั้งหน้า (ถ้ามี)', 'date'], ['note', 'หมายเหตุ (เช่น การงดอาหาร)', 'textarea']],
+  medical: () => [['type', 'ประเภท', 'select', uniq([...MED_TYPES, ...rows('medical').map(r => r.type)])], ['date', 'วันที่', 'date'], ['title', 'เรื่อง / ผลโดยย่อ'], ['place', 'โรงพยาบาล / แพทย์'], ['treatment', 'การรักษา / คำสั่งแพทย์', 'textarea'], ['cost', 'ค่าใช้จ่าย (บาท)', 'number'], ['next', 'นัดครั้งหน้า (ถ้ามี)', 'date'], ...APPT_FIELDS.map(([k, , label, type]) => [k, label, type]), ['note', 'หมายเหตุของครั้งนี้', 'textarea']],
   donation: () => [['date', 'วันที่บริจาค', 'date'], ['no', 'ครั้งที่'], ['plt', 'PLT (10^3/µL)', 'number'], ['hb', 'Hb (g/dL)', 'number'], ['place', 'สถานที่'], ['next', 'นัดครั้งถัดไป', 'date'], ['note', 'หมายเหตุ']],
   vaccine: () => [['vaccine', 'วัคซีน'], ['date', 'วันที่ฉีด', 'date'], ['place', 'สถานที่ฉีด'], ['brand', 'ยี่ห้อ / ล็อต'], ['next', 'นัดครั้งหน้า (ถ้ามี)', 'date'], ['note', 'หมายเหตุ']],
   followup: () => [['title', 'เรื่องที่ต้องถาม / ติดตาม'], ['detail', 'รายละเอียด', 'textarea'], ['priority', 'ความสำคัญ', 'select', PRIORITY], ['status', 'สถานะ', 'select', [OPEN, DONE]], ['date', 'วันที่จด', 'date']]
@@ -116,8 +128,10 @@ function formHtml(kind) {
   const old = S.editing?.kind === kind ? S.editing.row : null;
   // ยาไม่เติมวันเริ่มให้ และค่าร่างกาย/ออกกำลังต้องเห็นวันที่ชัดเจนก่อนกดบันทึก
   const base = old || { date: kind === 'med' ? '' : today(), status: OPEN, ...(S.prefill?.kind === kind ? S.prefill.row : {}) };
+  const parsed = kind === 'medical' ? parseAppt(base.note) : null;
+  const shown = parsed ? { ...base, ...parsed.info, note: parsed.rest } : base;
   const body = `<form class="${old ? 'card' : ''}" id="form" data-kind="${kind}" novalidate>${old ? `${BACK}<h2>✏️ แก้ไข${TITLES[kind]}</h2>` : ''}
-    ${FORMS[kind]().map(f => field(f, base[f[0]] ?? '')).join('')}
+    ${FORMS[kind]().map(f => field(f, shown[f[0]] ?? '')).join('')}
     <button class="primary">${old ? 'บันทึกการแก้ไข' : 'บันทึก'}</button>
     ${old ? '<div class="row" style="margin-top:10px"><button type="button" id="cancel">ยกเลิก</button><button type="button" id="remove" class="danger">ลบรายการนี้</button></div>' : ''}</form>`;
   return old ? body : `<div class="card"><details${S.prefill?.kind === kind ? ' open' : ''}><summary>➕ เพิ่ม${TITLES[kind]}</summary>${body}</details></div>`;
@@ -155,6 +169,11 @@ function bindForm() {
       if (type === 'select' && v === OTHER) v = $('#f_' + name + '_o').value.trim();
       if (NUMERIC.includes(name) && v) { v = readNum(v); if (Number.isNaN(v)) return toast('ตัวเลขไม่ถูกต้อง'); }
       row[name] = v;
+    }
+    if (kind === 'medical') {
+      row.note = joinAppt(row, row.note);
+      APPT_FIELDS.forEach(([k]) => delete row[k]);
+      if (row.note.length > 1000) return toast('รายละเอียดนัดกับหมายเหตุรวมกันยาวเกิน 1000 ตัวอักษร');
     }
     const miss = REQUIRED[kind](row);
     if (miss) return toast(miss);
@@ -218,13 +237,35 @@ function appointments() {
       // นัดที่เลยแล้วจะหายเมื่อมีรายการใหม่ตั้งแต่วันนัด
       const done = rows(kind).some(x => x.id !== r.id && x.date >= r.next);
       if (done || left < -30) continue;
-      out.push({ date: r.next, left, text: label(r), note: [r.place, kind === 'medical' ? r.note : ''].filter(Boolean).join(' · '), tab });
+      out.push({ date: r.next, left, text: label(r), kind, row: r, tab });
     }
   }
   for (const x of policies()) for (const [date, what] of [[x.due, 'จ่ายเบี้ยประกัน'], [x.end, 'ประกันหมดอายุ']]) {
-    if (date && Calc.days(t, date) <= SOON_DAYS) out.push({ date, left: Calc.days(t, date), text: `${what} ${x.company}`, note: '', tab: 'ins' });
+    if (date && Calc.days(t, date) <= SOON_DAYS) out.push({ date, left: Calc.days(t, date), text: `${what} ${x.company}`, tab: 'ins' });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+const WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+const longDate = iso => `${WEEKDAYS[new Date(iso + 'T00:00:00Z').getUTCDay()]} ${th(iso)}`;
+const leftTag = left => `<span class="tag ${left < 0 ? 'over' : left <= SOON_DAYS ? 'soon' : 'ok'}">${left < 0 ? `เลยมา ${-left} วัน` : left > 1 ? `อีก ${left} วัน` : left ? 'พรุ่งนี้' : 'วันนี้'}</span>`;
+
+// การ์ดนัด: เห็นวัน เวลา สถานที่ และการเตรียมตัวครบโดยไม่ต้องแตะ
+function apptCard(a) {
+  const r = a.row, { info, rest } = parseAppt(r.note);
+  const item = (label, html) => html ? `<dt>${label}</dt><dd>${html}</dd>` : '';
+  // ถ้าระบุจุดนัดแล้ว ใช้เฉพาะชื่อสถานพยาบาลจากช่องสถานที่ กันข้อความซ้ำ
+  const place = info.aroom ? [String(r.place || '').split(' · ')[0], info.aroom].filter(Boolean).join(' · ') : r.place;
+  const tests = (info.atests || '').split(/,\s*/).filter(Boolean);
+  const other = Object.keys(info).length || a.kind !== 'medical' ? '' : rest;
+  return `<div class="card appt">
+    <div class="when"><b>📅 ${longDate(a.date)}</b>${leftTag(a.left)}</div>
+    ${info.atime ? `<div class="atime">🕘 ${esc(info.atime)}</div>` : ''}
+    <div class="atitle">${esc(a.text)}</div>
+    <dl>${item('สถานที่', text(place))}${item('แพทย์', text(info.adoctor))}${item('โทร', info.atel && phone(info.atel))}</dl>
+    ${info.aprep ? `<div class="prep"><b>⚠️ เตรียมตัว</b><br>${text(info.aprep)}</div>` : ''}
+    ${tests.length ? `<div class="tests"><b>รายการตรวจ</b><div>${tests.map(t => `<span>${esc(t)}</span>`).join('')}</div></div>` : ''}
+    ${other ? `<div class="tests"><b>รายละเอียด</b><br>${text(other)}</div>` : ''}
+    <button type="button" class="link" data-edit="${a.kind}" data-id="${esc(r.id)}">✏️ แก้ไขนัด</button></div>`;
 }
 const latest = (key) => rows('body').filter(r => has(r[key])).pop();
 
@@ -244,9 +285,10 @@ function viewHome() {
   const week = rows('exercise').filter(r => { const d = Calc.days(r.date, today()); return d >= 0 && d < 7; });
   const gap = w && num(p.targetHigh) > 0 ? w.weight - num(p.targetHigh) : null;
   const alert = [p.drugAllergy && `⚠️ แพ้ยา: <b>${esc(p.drugAllergy)}</b>`, p.limitation && `🦴 ${esc(p.limitation)}`].filter(Boolean).join('<br>');
-  $('#view').innerHTML = `${alert ? `<div class="card sos">${alert}</div>` : ''}${tiles()}
+  const visits = ap.filter(a => a.row), due = ap.filter(a => !a.row);
+  $('#view').innerHTML = `${alert ? `<div class="card sos">${alert}</div>` : ''}${visits.map(apptCard).join('')}${tiles()}
     ${gap !== null ? `<div class="hint" style="margin:-4px 4px 10px">เป้าน้ำหนัก ${short(p.targetLow)}–${short(p.targetHigh)} กก. · ${gap > 0 ? `เหลืออีก ${nf(gap, 1)} กก. ถึงขอบบน` : 'ถึงเป้าแล้ว'}</div>` : ''}
-    ${ap.length ? `<div class="card"><h2>📅 นัดและกำหนด</h2><ul>${ap.map(a => `<li class="tap" tabindex="0" role="button" data-go="${a.tab}"><span>${esc(a.text)}${sub([th(a.date), a.note])}</span><span><span class="tag ${a.left < 0 ? 'over' : a.left <= SOON_DAYS ? 'soon' : 'ok'}">${a.left < 0 ? `เลยมา ${-a.left} วัน` : a.left ? `อีก ${a.left} วัน` : 'วันนี้'}</span></span></li>`).join('')}</ul></div>` : ''}
+    ${due.length ? `<div class="card"><h2>🗓️ กำหนดอื่น</h2><ul>${due.map(a => `<li class="tap" tabindex="0" role="button" data-go="${a.tab}"><span>${esc(a.text)}${sub([th(a.date)])}</span><span>${leftTag(a.left)}</span></li>`).join('')}</ul></div>` : ''}
     ${follow.length ? `<div class="card"><h2>❗ ต้องติดตามกับแพทย์ (${follow.length})</h2><ul>${follow.map(r => `<li class="tap" tabindex="0" role="button" data-edit="followup" data-id="${esc(r.id)}"><span>${esc(r.title)}${sub([r.detail])}</span><span><span class="tag ${r.priority === 'สูง' ? 'over' : r.priority === 'กลาง' ? 'soon' : 'none'}">${esc(r.priority || '–')}</span></span></li>`).join('')}</ul></div>` : ''}
     ${formHtml('followup')}
     ${out.length ? `<div class="card"><h2>🧪 ค่าล่าสุดที่นอกช่วง</h2><ul>${out.map(r => `<li class="tap" tabindex="0" role="button" data-test="${esc(r.test)}"><span>${esc(r.test)}${sub([th(r.date), `เกณฑ์ ${refText(r)}`])}</span><span><span class="tag over">${short(r.value)} ${Calc.flag(r) < 0 ? '↓' : '↑'}</span></span></li>`).join('')}</ul></div>` : ''}
@@ -508,7 +550,7 @@ function viewMed() {
   } else if (S.sub === 'vaccine') {
     body = formHtml('vaccine') + history('vaccine', rows('vaccine'), r => [`${esc(r.vaccine)}${sub([r.place, r.brand, r.note])}`, `${th(r.date)}<small>${r.next ? 'นัด ' + th(r.next) : ''}</small>`]);
   } else {
-    body = sos() + formHtml('medical') + history('medical', rows('medical'), r => [`${esc(r.title || r.type)}${sub([r.title ? r.type : '', r.place, r.treatment, r.note])}`, `${th(r.date)}<small>${has(r.cost) ? nf(num(r.cost)) + ' บาท' : ''}${r.next ? '<br>นัด ' + th(r.next) : ''}</small>`]);
+    body = appointments().filter(a => a.kind === 'medical').map(apptCard).join('') + sos() + formHtml('medical') + history('medical', rows('medical'), r => [`${esc(r.title || r.type)}${sub([r.title ? r.type : '', r.place, r.treatment, parseAppt(r.note).rest])}`, `${th(r.date)}<small>${has(r.cost) ? nf(num(r.cost)) + ' บาท' : ''}${r.next ? '<br>นัด ' + th(r.next) : ''}</small>`]);
   }
   $('#view').innerHTML = tabs + body + docsCard('med', '📄 เอกสาร');
 }

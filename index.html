@@ -9,8 +9,8 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b8f79">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="touch" href="icon-180.png?v=11">
-<link rel="icon" href="icon-180.png?v=11">
+<link rel="apple-touch-icon" id="touch" href="icon-180.png?v=12">
+<link rel="icon" href="icon-180.png?v=12">
 <title>Health Rec</title>
 <style>
 :root{color-scheme:light;--ink:#3a2140;--mute:#7d6383;--card:#fff;--good:#14683a;--goodbg:#d5f6e0;--warn:#8a4a00;--warnbg:#ffedbd;--bad:#b3123b;--badbg:#ffdbe3}
@@ -95,12 +95,17 @@ td.out{color:var(--bad);font-weight:700}
 .mx th:first-child,.mx td:first-child{width:120px;position:sticky;left:0;z-index:1;background:var(--card);white-space:normal;border-right:2px solid var(--line);padding-right:6px}
 .mx th small,.mx td small{display:block;font-size:11px;font-weight:400;line-height:1.35;overflow-wrap:anywhere}.mx .val{padding:1px 5px;font-weight:600}.mx tr.tap{cursor:pointer}.mx td.older{text-align:center;color:var(--mute)}
 .tile.tap{cursor:pointer}
+.appt{border-color:var(--acc);font-size:15px}.appt .when{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.appt .when b{font-size:19px;color:var(--acc)}
+.appt .atime{font-size:22px;font-weight:700;margin-top:4px}.appt .atitle{font-weight:700;margin-top:2px}
+.appt dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0}.appt dt{color:var(--mute);font-size:14px}.appt dd{margin:0;font-weight:600;overflow-wrap:anywhere}.appt a{color:var(--acc)}
+.appt .prep{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:16px;font-weight:600}
+.appt .tests{margin-top:10px}.appt .tests div{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.appt .tests span{background:var(--soft);border-radius:8px;padding:3px 9px;font-size:14px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.grid2>div{min-width:0}
 </style>
 </head>
 <body>
 <header><div class="who">
-  <img id="avatar" src="icon-180.png?v=11" alt="">
+  <img id="avatar" src="icon-180.png?v=12" alt="">
   <div class="grow"><h1>Health Rec</h1><p id="age"></p></div>
   <button id="themeBtn" aria-label="สลับธีม">🎨</button>
   <button id="gear" aria-label="ตั้งค่า">⚙️</button>
@@ -108,7 +113,7 @@ td.out{color:var(--bad);font-weight:700}
 <main id="view" aria-live="polite"></main>
 <div id="toast" hidden role="status"></div>
 <nav id="nav"></nav>
-<script src="calc.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="calc.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
