@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '6';
+const VERSION = '7';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -407,7 +407,7 @@ function viewExercise() {
 // เก็บในแท็บ ข้อมูลส่วนตัว เป็น key dr{n}_{ช่อง} จึงไม่ต้องแก้ Apps Script / Deploy ใหม่
 const WEEK = [['mon', 'จันทร์'], ['tue', 'อังคาร'], ['wed', 'พุธ'], ['thu', 'พฤหัสบดี'], ['fri', 'ศุกร์'], ['sat', 'เสาร์'], ['sun', 'อาทิตย์']];
 const DR_FIELDS = () => [['name', 'ชื่อแพทย์'], ['dept', 'แผนก / ความเชี่ยวชาญ'], ['hospital', 'โรงพยาบาล'], ['room', 'สถานที่ / ห้องตรวจ'],
-  ...WEEK.map(([k, n]) => [k, `เวลาตรวจ วัน${n}`]), ['off', 'หยุด / งดตรวจ'], ['tel', 'โทร', 'tel'], ['note', 'อื่นๆ', 'textarea']];
+  ...WEEK.map(([k, n]) => [k, `เวลาตรวจ วัน${n}`]), ['off', 'หยุด / งดตรวจ'], ['tel', 'โทร', 'tel'], ['fb', 'ลิงก์ Facebook (https://…)'], ['note', 'อื่นๆ', 'textarea']];
 
 function doctors() {
   const p = S.data.profile;
@@ -418,7 +418,7 @@ function doctors() {
 function doctorCard(x) {
   const item = (label, html) => html ? `<dt>${label}</dt><dd>${html}</dd>` : '';
   const days = WEEK.map(([k, n]) => item(n, esc(x[k]))).join('');
-  const other = item('สถานที่', esc(x.room)) + item('หยุด', esc(x.off)) + item('โทร', x.tel && phone(x.tel)) + item('อื่นๆ', esc(x.note).replace(/\n/g, '<br>'));
+  const other = item('สถานที่', esc(x.room)) + item('หยุด', esc(x.off)) + item('โทร', x.tel && phone(x.tel)) + item('Facebook', x.fb && (/^https:\/\//.test(x.fb) ? `<a href="${esc(x.fb)}" target="_blank" rel="noopener noreferrer">เปิดเพจ ↗</a>` : esc(x.fb))) + item('อื่นๆ', esc(x.note).replace(/\n/g, '<br>'));
   return `<div class="card ins"><h2>👨‍⚕️ ${esc(x.name)}</h2><div class="hint">${[x.dept, x.hospital].filter(Boolean).map(esc).join(' · ')}</div>
     ${days ? `<h3>ตารางออกตรวจ</h3><dl>${days}</dl>` : ''}${other ? `<h3>ข้อมูลอื่น</h3><dl>${other}</dl>` : ''}
     <div class="row" style="margin-top:10px"><button type="button" data-dr="${x.n}">✏️ แก้ไข</button></div></div>`;
