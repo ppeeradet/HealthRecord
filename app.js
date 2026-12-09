@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '4';
+const VERSION = '5';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,10 +61,10 @@ function toast(msg) {
 const BACK = '<button type="button" class="back" data-back>‹ ย้อนกลับ</button>';
 function goBack() {
   if (S.tab === 'settings') S.tab = S.from || 'home';
-  S.editing = null; S.ins = null; S.prefill = null;
+  S.editing = null; S.ins = null; S.dr = null; S.prefill = null;
   render(); scrollTo(0, S.backY || 0);
 }
-function go(tab) { if (tab === 'settings' && S.tab !== 'settings') { S.from = S.tab; S.backY = scrollY; } S.ins = null; S.tab = tab; S.editing = null; S.prefill = null; S.shown = 10; render(); scrollTo(0, 0); }
+function go(tab) { if (tab === 'settings' && S.tab !== 'settings') { S.from = S.tab; S.backY = scrollY; } S.ins = null; S.dr = null; S.tab = tab; S.editing = null; S.prefill = null; S.shown = 10; render(); scrollTo(0, 0); }
 
 /* ---------- ฟอร์มกลาง: เพิ่ม/แก้/ลบ ใช้ร่วมกันทุกประเภท ---------- */
 function field(f, v) {
@@ -322,9 +322,68 @@ function viewExercise() {
     ${history('exercise', list, r => [`${esc(r.type)}${sub([r.note])}`, `${th(r.date)}<small>${short(r.minutes)} นาที${has(r.distance) ? ` · ${nf(num(r.distance))} ม.` : ''}</small>`])}`;
 }
 
+/* ---------- บันทึกแพทย์ ---------- */
+// เก็บในแท็บ ข้อมูลส่วนตัว เป็น key dr{n}_{ช่อง} จึงไม่ต้องแก้ Apps Script / Deploy ใหม่
+const WEEK = [['mon', 'จันทร์'], ['tue', 'อังคาร'], ['wed', 'พุธ'], ['thu', 'พฤหัสบดี'], ['fri', 'ศุกร์'], ['sat', 'เสาร์'], ['sun', 'อาทิตย์']];
+const DR_FIELDS = () => [['name', 'ชื่อแพทย์'], ['dept', 'แผนก / ความเชี่ยวชาญ'], ['hospital', 'โรงพยาบาล'], ['room', 'สถานที่ / ห้องตรวจ'],
+  ...WEEK.map(([k, n]) => [k, `เวลาตรวจ วัน${n}`]), ['off', 'หยุด / งดตรวจ'], ['tel', 'โทร', 'tel'], ['note', 'อื่นๆ', 'textarea']];
+
+function doctors() {
+  const p = S.data.profile;
+  return Object.keys(p).map(k => /^dr(\d+)_name$/.exec(k)?.[1]).filter(n => n && p[`dr${n}_name`]).sort((a, b) => a - b)
+    .map(n => ({ n, ...Object.fromEntries(DR_FIELDS().map(([k]) => [k, p[`dr${n}_${k}`] || ''])) }));
+}
+
+function doctorCard(x) {
+  const item = (label, html) => html ? `<dt>${label}</dt><dd>${html}</dd>` : '';
+  const days = WEEK.map(([k, n]) => item(n, esc(x[k]))).join('');
+  const other = item('สถานที่', esc(x.room)) + item('หยุด', esc(x.off)) + item('โทร', x.tel && phone(x.tel)) + item('อื่นๆ', esc(x.note).replace(/\n/g, '<br>'));
+  return `<div class="card ins"><h2>👨‍⚕️ ${esc(x.name)}</h2><div class="hint">${[x.dept, x.hospital].filter(Boolean).map(esc).join(' · ')}</div>
+    ${days ? `<h3>ตารางออกตรวจ</h3><dl>${days}</dl>` : ''}${other ? `<h3>ข้อมูลอื่น</h3><dl>${other}</dl>` : ''}
+    <div class="row" style="margin-top:10px"><button type="button" data-dr="${x.n}">✏️ แก้ไข</button></div></div>`;
+}
+
+function viewDoctors(tabs) {
+  const list = doctors(), old = list.find(x => x.n === S.dr);
+  const form = `<form class="${old ? 'card' : ''}" id="drf" novalidate>${old ? BACK + '<h2>✏️ แก้ไขข้อมูลแพทย์</h2>' : ''}
+    ${DR_FIELDS().map(f => field(f, old?.[f[0]] ?? '')).join('')}<button class="primary">${old ? 'บันทึกการแก้ไข' : 'บันทึก'}</button>
+    ${old ? '<div class="row" style="margin-top:10px"><button type="button" id="drCancel">ยกเลิก</button><button type="button" id="drRemove" class="danger">ลบแพทย์คนนี้</button></div>' : ''}</form>`;
+  $('#view').innerHTML = old ? form : tabs + list.map(doctorCard).join('') + `<div class="card"><details${list.length ? '' : ' open'}><summary>➕ เพิ่มแพทย์</summary>${form}</details></div>`;
+  const f = $('#drf');
+  const send = async (work, msg) => {
+    if (S.busy) return;
+    S.busy = true; f.querySelector('.primary').disabled = true;
+    try { await work(); S.dr = null; render(); scrollTo(0, 0); toast(msg); }
+    catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message); f.querySelector('.primary').disabled = false; }
+    S.busy = false;
+  };
+  let slot = old?.n;
+  f.onsubmit = e => {
+    e.preventDefault();
+    const long = tooLong(DR_FIELDS());
+    if (long) return toast(long);
+    const row = Object.fromEntries(DR_FIELDS().map(([k]) => [k, $('#f_' + k).value.trim()]));
+    if (!row.name) return toast('ใส่ชื่อแพทย์');
+    send(async () => {
+      if (!slot) {
+        // โหลดใหม่ก่อนเลือกช่อง กันทับแพทย์ที่เพิ่มจากเครื่องอื่น
+        await api('load');
+        for (slot = 1; S.data.profile[`dr${slot}_name`]; slot++);
+      }
+      await saveKeys(Object.fromEntries(Object.entries(row).map(([k, v]) => [`dr${slot}_${k}`, v])));
+    }, 'บันทึกแล้ว');
+  };
+  if ($('#drCancel')) $('#drCancel').onclick = () => { S.dr = null; render(); scrollTo(0, 0); };
+  if ($('#drRemove')) $('#drRemove').onclick = e => {
+    if (!e.target.dataset.sure) { e.target.dataset.sure = '1'; e.target.textContent = 'แตะอีกครั้งเพื่อลบ (กู้ไม่ได้)'; return; }
+    send(() => saveKeys(Object.fromEntries(DR_FIELDS().map(([k]) => [`dr${old.n}_${k}`, '']))), 'ลบแล้ว');
+  };
+}
+
 function viewMed() {
   if (S.editing) { $('#view').innerHTML = formHtml(S.editing.kind); return; }
-  const tabs = seg('sub', [['visit', '🏥 พบแพทย์'], ['med', '💊 ยา'], ['donation', '🩸 บริจาค'], ['vaccine', '💉 วัคซีน']]);
+  const tabs = seg('sub', [['visit', '🏥 พบแพทย์'], ['doctor', '👨‍⚕️ บันทึกแพทย์'], ['med', '💊 ยา'], ['donation', '🩸 บริจาค'], ['vaccine', '💉 วัคซีน']]);
+  if (S.sub === 'doctor') return viewDoctors(tabs);
   let body;
   if (S.sub === 'med') {
     const line = r => [`<b>${esc(r.name)}</b> ${esc(r.dose)}${sub([r.how, r.note])}`, `<small>${r.date ? 'เริ่ม ' + th(r.date) : ''}${r.stop ? '<br>หยุด ' + th(r.stop) : ''}</small>`];
@@ -359,6 +418,7 @@ function csv() {
   const p = S.data.profile;
   blocks.unshift([q('ข้อมูลส่วนตัว'), ...PROFILE.map(([k, n]) => `${q(n)},${q(p[k])}`)].join('\n'));
   for (const x of policies()) blocks.push([q(`ประกัน ${x.company}`), ...INS_FIELDS().map(([k, n]) => `${q(n)},${q(x[k])}`)].join('\n'));
+  for (const x of doctors()) blocks.push([q(`แพทย์ ${x.name}`), ...DR_FIELDS().map(([k, n]) => `${q(n)},${q(x[k])}`)].join('\n'));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + blocks.join('\n\n')], { type: 'text/csv' }));
   a.download = `HealthRecord_${today()}.csv`;
@@ -582,7 +642,7 @@ function render() {
 }
 
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-go],[data-edit],[data-set],[data-test],[data-tip],[data-doc],[data-zoom],[data-ins],[data-paid],[data-back],#more,#themeBtn,#gear');
+  const t = e.target.closest('[data-go],[data-edit],[data-set],[data-test],[data-tip],[data-doc],[data-zoom],[data-ins],[data-dr],[data-paid],[data-back],#more,#themeBtn,#gear');
   if (!t) return;
   const d = t.dataset;
   const redraw = () => { const y = scrollY; render(); scrollTo(0, y); };
@@ -598,6 +658,7 @@ document.addEventListener('click', e => {
   else if (d.doc) { S.doc = S.doc === d.doc ? null : d.doc; S.zoom = false; redraw(); }
   else if (d.zoom) { S.zoom = !S.zoom; redraw(); }
   else if (d.ins) { S.backY = scrollY; S.ins = d.ins; render(); scrollTo(0, 0); }
+  else if (d.dr) { S.backY = scrollY; S.dr = d.dr; render(); scrollTo(0, 0); }
   else if (d.paid) markPaid(t);
   else if (t.id === 'more') { S.shown += 40; redraw(); }
 });
