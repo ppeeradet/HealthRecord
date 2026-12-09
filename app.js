@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '5';
+const VERSION = '6';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,7 +34,7 @@ const TESTS = [
 const PROFILE = [['fullName', 'ชื่อ-นามสกุล'], ['birth', 'วันเกิด', 'date'], ['height', 'ส่วนสูง (ซม.)', 'number'], ['targetLow', 'น้ำหนักเป้าหมาย ต่ำสุด (กก.)', 'number'], ['targetHigh', 'น้ำหนักเป้าหมาย สูงสุด (กก.)', 'number'], ['bloodType', 'หมู่เลือด'], ['drugAllergy', 'แพ้ยา'], ['otherAllergy', 'แพ้อาหาร / อื่นๆ'], ['disease', 'โรคประจำตัว'], ['limitation', 'ข้อจำกัดทางกาย'], ['hospital', 'โรงพยาบาลประจำ'], ['doctor', 'แพทย์ประจำ'], ['hn', 'เลขประจำตัวผู้ป่วย (HN)'], ...[1, 2].flatMap(n => [[`contact${n}Name`, `ผู้ติดต่อฉุกเฉิน ${n} — ชื่อ`], [`contact${n}Rel`, 'ความสัมพันธ์'], [`contact${n}`, 'เบอร์โทร', 'tel']])];
 const NUMERIC = ['weight', 'waist', 'sys', 'dia', 'pulse', 'value', 'low', 'high', 'minutes', 'distance', 'plt', 'hb', 'cost'];
 
-const S = { cfg: store.get('cfg'), data: store.get('data'), tab: 'home', metric: 'weight', group: 'ไขมัน', test: '', place: '', sub: 'visit', dirty: false, synced: null, editing: null, prefill: null, busy: false, shown: 10 };
+const S = { cfg: store.get('cfg'), data: store.get('data'), tab: 'home', metric: 'weight', group: 'รวม', test: '', place: '', sub: 'visit', dirty: false, synced: null, editing: null, prefill: null, busy: false, shown: 10 };
 const theme = () => store.get('theme') === 'blue' ? 'blue' : 'teal';
 function applyTheme() {
   document.documentElement.dataset.theme = theme();
@@ -222,8 +222,8 @@ function tiles() {
   const p = S.data.profile, w = latest('weight'), bp = latest('sys'), b = w ? Calc.bmi(w.weight, num(p.height)) : null;
   return `<div class="tiles">
     <div class="tile"><span>น้ำหนัก (กก.)</span><b>${w ? short(w.weight) : '–'}</b><span>${w ? th(w.date) : ''}</span></div>
-    <div class="tile"><span>BMI</span><b>${b ? nf(b, 1) : '–'}</b><span>${Calc.bmiLabel(b)}</span></div>
-    <div class="tile"><span>ความดัน</span><b style="font-size:22px">${bp ? `${bp.sys}/${bp.dia}` : '–'}</b><span>${bp ? esc(bp.place || '') : ''}</span></div></div>`;
+    <div class="tile ${Calc.bmiLevel(b)}"><span>BMI</span><b>${b ? nf(b, 1) : '–'}</b><span>${Calc.bmiLabel(b)}</span></div>
+    <div class="tile ${bp ? bpOf(bp) : ''}"><span>ความดัน</span><b style="font-size:22px">${bp ? `${bp.sys}/${bp.dia}` : '–'}</b><span>${bp ? esc(bp.place || '') : ''}</span></div></div>`;
 }
 const latestLabs = () => { const m = new Map(); for (const r of rows('lab')) m.set(r.test, r); return [...m.values()]; };
 function viewHome() {
@@ -238,8 +238,42 @@ function viewHome() {
     ${ap.length ? `<div class="card"><h2>📅 นัดและกำหนด</h2><ul>${ap.map(a => `<li class="tap" tabindex="0" role="button" data-go="${a.tab}"><span>${esc(a.text)}${sub([th(a.date), a.note])}</span><span><span class="tag ${a.left < 0 ? 'over' : a.left <= SOON_DAYS ? 'soon' : 'ok'}">${a.left < 0 ? `เลยมา ${-a.left} วัน` : a.left ? `อีก ${a.left} วัน` : 'วันนี้'}</span></span></li>`).join('')}</ul></div>` : ''}
     ${follow.length ? `<div class="card"><h2>❗ ต้องติดตามกับแพทย์ (${follow.length})</h2><ul>${follow.map(r => `<li class="tap" tabindex="0" role="button" data-edit="followup" data-id="${esc(r.id)}"><span>${esc(r.title)}${sub([r.detail])}</span><span><span class="tag ${r.priority === 'สูง' ? 'over' : r.priority === 'กลาง' ? 'soon' : 'none'}">${esc(r.priority || '–')}</span></span></li>`).join('')}</ul></div>` : ''}
     ${formHtml('followup')}
-    ${out.length ? `<div class="card"><h2>🧪 ค่าล่าสุดที่นอกช่วง</h2><ul>${out.map(r => `<li class="tap" tabindex="0" role="button" data-test="${esc(r.test)}"><span>${esc(r.test)}${sub([th(r.date), `อ้างอิง ${has(r.low) ? short(r.low) : ''}–${has(r.high) ? short(r.high) : ''}`])}</span><span><span class="tag over">${short(r.value)} ${Calc.flag(r) < 0 ? '↓' : '↑'}</span></span></li>`).join('')}</ul></div>` : ''}
+    ${out.length ? `<div class="card"><h2>🧪 ค่าล่าสุดที่นอกช่วง</h2><ul>${out.map(r => `<li class="tap" tabindex="0" role="button" data-test="${esc(r.test)}"><span>${esc(r.test)}${sub([th(r.date), `เกณฑ์ ${refText(r)}`])}</span><span><span class="tag over">${short(r.value)} ${Calc.flag(r) < 0 ? '↓' : '↑'}</span></span></li>`).join('')}</ul></div>` : ''}
     <div class="card"><h2>🏊 ออกกำลังกาย 7 วันล่าสุด</h2><div>${week.length} ครั้ง · ${nf(week.reduce((a, r) => a + num(r.minutes), 0))} นาที</div><button type="button" class="link" data-go="exercise">＋ บันทึก</button></div>`;
+}
+
+const isHome = r => /บ้าน/.test(r.place || '');
+const bpOf = r => Calc.bpLevel(num(r.sys), num(r.dia), isHome(r));
+const val = (level, text) => `<span class="val ${level || 'none'}">${text}</span>`;
+
+// ตารางหลักของหน้าร่างกาย: ใหม่สุดอยู่บน เทียบการเปลี่ยนแปลงกับครั้งก่อนจากที่วัดเดียวกันเท่านั้น
+function bodyTable(list) {
+  const m = S.metric, p = S.data.profile;
+  const data = list.filter(r => m === 'bp' ? has(r.sys) || has(r.pulse) : has(r[m]));
+  if (!data.length) return '<div class="hint">ยังไม่มีข้อมูล</div>';
+  const places = uniq(list.map(r => r.place || 'ไม่ระบุ'));
+  const change = (r, i) => {
+    const prev = data.slice(0, i).filter(x => (x.place || 'ไม่ระบุ') === (r.place || 'ไม่ระบุ')).pop();
+    if (!prev || !r.place) return '<span class="flat">–</span>';
+    const d = +(num(r[m]) - num(prev[m])).toFixed(2);
+    return d ? `<span class="${d < 0 ? 'down' : 'up'}">${d < 0 ? '▼' : '▲'} ${short(Math.abs(d))}</span>` : '<span class="flat">เท่าเดิม</span>';
+  };
+  const cells = {
+    weight: (r, i) => { const b = Calc.bmi(num(r.weight), num(p.height)); return [`<b>${short(r.weight)}</b>`, change(r, i), val(Calc.bmiLevel(b), b ? nf(b, 1) : '–')]; },
+    waist: (r, i) => [val(Calc.waistLevel(num(r.waist)), short(r.waist)), change(r, i)],
+    bp: r => [has(r.sys) ? val(bpOf(r), `${short(r.sys)}/${short(r.dia)}`) : '–', has(r.pulse) ? short(r.pulse) : '–']
+  };
+  const head = { weight: ['กก.', 'เปลี่ยน', 'BMI'], waist: ['ซม.', 'เปลี่ยน'], bp: ['ความดัน', 'ชีพจร'] }[m];
+  const body = data.map((r, i) => ({ r, i })).reverse().slice(0, S.shown).map(({ r, i }) =>
+    `<tr class="tap" tabindex="0" data-edit="body" data-id="${esc(r.id)}"><td><i class="dot" style="background:${COLORS[places.indexOf(r.place || 'ไม่ระบุ') % COLORS.length]}"></i>${th(r.date)}${sub([r.place || 'ไม่ระบุ', r.note])}</td>${cells[m](r, i).map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  const legend = {
+    weight: `${val('ok', 'BMI 18.5–22.9')} ${val('soon', '23–24.9 / ต่ำกว่า 18.5')} ${val('over', '25 ขึ้นไป')}`,
+    waist: `${val('ok', 'ต่ำกว่า 90')} ${val('over', '90 ขึ้นไป')}`,
+    bp: `${val('ok', 'ปกติ')} ${val('soon', 'เฝ้าระวัง')} ${val('over', 'สูง')}<small>ที่บ้าน: เฝ้าระวังตั้งแต่ 125/75 สูงตั้งแต่ 135/85 · ที่อื่น: 130/80 และ 140/90 · ค่าครั้งเดียวไม่ใช่การวินิจฉัย</small>`
+  }[m];
+  const goal = m === 'weight' && num(p.targetHigh) > 0 ? ` · เป้า ${short(p.targetLow)}–${short(p.targetHigh)} กก.` : '';
+  return `<table class="btable"><tr><th>วันที่ / ที่วัด</th>${head.map(h => `<th>${h}</th>`).join('')}</tr>${body}</table>
+    ${data.length > S.shown ? '<button type="button" class="link" id="more">ดูเพิ่ม</button>' : ''}<div class="legend2">${legend}</div><div class="hint">แตะแถวเพื่อแก้ไขหรือลบ${m === 'bp' ? '' : ' · "เปลี่ยน" เทียบกับครั้งก่อนจากที่วัดเดียวกัน'}${goal}</div>`;
 }
 
 function viewBody() {
@@ -251,11 +285,56 @@ function viewBody() {
   } else {
     graph = chart(byPlace(list, S.metric), S.metric === 'weight' ? 'กก.' : 'ซม.', S.metric === 'weight' ? [num(p.targetLow) || null, num(p.targetHigh) || null] : []);
   }
-  $('#view').innerHTML = `${tiles()}${formHtml('body')}<div class="card"><h2>📈 แนวโน้ม</h2>${seg('metric', [['weight', 'น้ำหนัก'], ['waist', 'รอบเอว'], ['bp', 'ความดัน']])}${graph}<div class="hint">เส้นแยกตามที่วัด ให้ดูแนวโน้มภายในเส้นเดียวกัน</div></div>
-    ${history('body', list, r => [`${th(r.date)}${sub([r.place, r.note])}`, `${has(r.weight) ? short(r.weight) + ' กก.' : ''}${has(r.waist) ? ' เอว ' + short(r.waist) : ''}<small>${has(r.sys) ? `${r.sys}/${r.dia}` : ''}${has(r.pulse) ? ` ชีพจร ${r.pulse}` : ''}</small>`])}`;
+  $('#view').innerHTML = `${tiles()}${formHtml('body')}<div class="card"><h2>📋 บันทึกร่างกาย</h2>${seg('metric', [['weight', 'น้ำหนัก'], ['waist', 'รอบเอว'], ['bp', 'ความดัน']])}${bodyTable(list)}</div>
+    <div class="card"><details><summary>📈 ดูกราฟ</summary>${graph}<div class="hint">เส้นแยกตามที่วัด ให้ดูแนวโน้มภายในเส้นเดียวกัน</div></details></div>`;
 }
 
 const groupOf = test => TESTS.find(t => t[0] === test)?.[2] || OTHER;
+const ALL = 'รวม';
+// เกณฑ์ของผลหนึ่งรายการ: ใช้ของใบผลนั้น ถ้าไม่มีใช้ของครั้งล่าสุดจากแล็บเดียวกัน
+const hasRef = r => has(r.low) || has(r.high);
+const refOf = r => hasRef(r) ? r : rows('lab').filter(x => x.test === r.test && x.place === r.place && hasRef(x)).pop();
+const refText = r => !r || !hasRef(r) ? '' : has(r.low) && has(r.high) ? `${short(r.low)}–${short(r.high)}` : has(r.high) ? `≤${short(r.high)}` : `≥${short(r.low)}`;
+function labValue(r) {
+  const ref = refOf(r), fl = ref ? Calc.flag({ value: r.value, low: ref.low, high: ref.high }) : 0;
+  return val(ref ? (fl ? 'over' : 'ok') : '', short(r.value) + (fl < 0 ? '↓' : fl > 0 ? '↑' : ''));
+}
+const dm = iso => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${MON[m - 1]} ${String(y + 543).slice(2)}`; };
+
+// หน้ารวมทุกค่า: ค่าล่าสุด ครั้งก่อน และช่วงเกณฑ์
+function overview() {
+  const p = S.data.profile, body = rows('body'), lab = rows('lab');
+  const head = '<tr><th>รายการ</th><th>ล่าสุด</th><th>ครั้งก่อน</th><th>เกณฑ์</th></tr>';
+  const section = name => `<tr class="grp"><td colspan="4">${esc(name)}</td></tr>`;
+  const cell = (r, html) => r ? `${html}<small>${dm(r.date)}</small>` : '–';
+  const line = (name, unit, list, show, range, attr) => {
+    if (!list.length) return '';
+    const last = list.at(-1), prev = list.at(-2);
+    return `<tr class="tap" tabindex="0" ${attr}><td>${esc(name)}${unit ? `<small>${esc(unit)}</small>` : ''}</td><td>${cell(last, show(last))}</td><td>${cell(prev, prev ? show(prev) : '')}</td><td class="ref">${range}</td></tr>`;
+  };
+  const of = key => body.filter(r => has(r[key]));
+  const bmi = r => Calc.bmi(num(r.weight), num(p.height));
+  const go = m => `data-body="${m}"`;
+  const bodyRows = [
+    line('น้ำหนัก', 'กก.', of('weight'), r => `<b>${short(r.weight)}</b>`, num(p.targetHigh) > 0 ? `เป้า ${short(p.targetLow)}–${short(p.targetHigh)}` : '–', go('weight')),
+    line('BMI', '', of('weight').filter(r => bmi(r)), r => val(Calc.bmiLevel(bmi(r)), nf(bmi(r), 1)), '18.5–22.9', go('weight')),
+    line('รอบเอว', 'ซม.', of('waist'), r => val(Calc.waistLevel(num(r.waist)), short(r.waist)), '&lt;90', go('waist')),
+    line('ความดัน', 'mmHg', of('sys'), r => val(bpOf(r), `${short(r.sys)}/${short(r.dia)}`), 'บ้าน &lt;125/75<br>ที่อื่น &lt;130/80', go('bp')),
+    line('ชีพจร', 'ครั้ง/นาที', of('pulse'), r => `<b>${short(r.pulse)}</b>`, '60–100', go('bp'))
+  ].join('');
+  const groups = uniq([...TESTS.map(t => t[2]), ...lab.map(r => groupOf(r.test))]);
+  const labRows = groups.map(g => {
+    const names = uniq([...TESTS.map(t => t[0]), ...lab.map(r => r.test)]).filter(n => groupOf(n) === g && lab.some(r => r.test === n));
+    if (!names.length) return TESTS.some(t => t[2] === g) ? `${section(g)}<tr><td colspan="4" class="ref">ยังไม่มีผลบันทึก</td></tr>` : '';
+    return section(g) + names.map(n => {
+      const list = lab.filter(r => r.test === n), ref = refOf(list.at(-1));
+      return line(n, list.at(-1).unit, list, labValue, refText(ref) || '–', `data-test="${esc(n)}"`);
+    }).join('');
+  }).join('');
+  return `<div class="card"><table class="btable all">${head}${bodyRows ? section('ร่างกาย') + bodyRows : ''}${labRows}</table>
+    <div class="legend2">${val('ok', 'อยู่ในเกณฑ์')} ${val('soon', 'เฝ้าระวัง')} ${val('over', 'นอกเกณฑ์')} ${val('none', 'ไม่มีเกณฑ์')}</div>
+    <div class="hint">แตะแถวเพื่อดูประวัติ · "ครั้งก่อน" อาจวัดคนละที่ · เกณฑ์แล็บตามใบผลล่าสุดที่ระบุช่วงไว้ (ไม่ใช่เป้าที่แพทย์ตั้งให้เฉพาะคุณ)</div></div>`;
+}
 function labPanel() {
   const names = TESTS.filter(t => t[2] === S.group).map(t => t[0]);
   if (!names.length) return '';
@@ -298,16 +377,18 @@ function bindPanel() {
 function viewLab() {
   if (S.editing) { $('#view').innerHTML = formHtml(S.editing.kind); return; }
   const all = rows('lab');
-  const groups = uniq([...TESTS.map(t => t[2]), ...all.map(r => groupOf(r.test))]);
+  const groups = uniq([ALL, ...TESTS.map(t => t[2]), ...all.map(r => groupOf(r.test))]);
+  const chips = `<div class="chips">${groups.map(g => `<button type="button" data-set="group" data-val="${esc(g)}" aria-pressed="${S.group === g}">${esc(g === ALL ? '📋 รวมทุกค่า' : g)}</button>`).join('')}</div>`;
+  if (S.group === ALL) { $('#view').innerHTML = `${chips}${overview()}${formHtml('lab')}`; return; }
   const list = all.filter(r => groupOf(r.test) === S.group);
   const dates = uniq(list.map(r => r.date)).sort().reverse().slice(0, 4);
   const tests = uniq([...TESTS.map(t => t[0]), ...list.map(r => r.test)]).filter(n => list.some(r => r.test === n));
-  const table = list.length ? `<div class="cmp lab"><table><tr><th>รายการ</th>${dates.map(d => { const [y, m, dd] = d.split('-').map(Number); return `<th>${dd} ${MON[m - 1]}<br>${y + 543}</th>`; }).join('')}</tr>${tests.map(n => `<tr class="tap" tabindex="0" data-test="${esc(n)}"><td>${esc(n)}</td>${dates.map(d => { const r = list.filter(x => x.test === n && x.date === d).pop(); const fl = r ? Calc.flag(r) : 0; return `<td class="${fl ? 'out' : ''}">${r ? short(r.value) + (fl < 0 ? '↓' : fl > 0 ? '↑' : '') : '–'}</td>`; }).join('')}</tr>`).join('')}</table></div><div class="hint">ล่าสุดอยู่ซ้าย · แตะแถวเพื่อดูกราฟและประวัติ</div>` : '<div class="hint">ยังไม่มีผลในกลุ่มนี้</div>';
+  const table = list.length ? `<div class="cmp lab"><table><tr><th>รายการ</th>${dates.map(d => { const [y, m, dd] = d.split('-').map(Number); return `<th>${dd} ${MON[m - 1]}<br>${y + 543}</th>`; }).join('')}</tr>${tests.map(n => `<tr class="tap" tabindex="0" data-test="${esc(n)}"><td>${esc(n)}<small>${refText(refOf(list.filter(x => x.test === n).at(-1))) ? `เกณฑ์ ${refText(refOf(list.filter(x => x.test === n).at(-1)))}` : 'ไม่มีเกณฑ์'}</small></td>${dates.map(d => { const r = list.filter(x => x.test === n && x.date === d).pop(); return `<td>${r ? labValue(r) : '–'}</td>`; }).join('')}</tr>`).join('')}</table></div><div class="hint">ล่าสุดอยู่ซ้าย · แตะแถวเพื่อดูกราฟและประวัติ</div>` : '<div class="hint">ยังไม่มีผลในกลุ่มนี้</div>';
   const one = list.filter(r => r.test === S.test);
   const last = one.at(-1);
   const detail = last ? `<div class="card" id="detail"><h2>📈 ${esc(S.test)} (${esc(last.unit)})</h2>${chart(byPlace(one, 'value'), last.unit, [has(last.low) ? last.low : null, has(last.high) ? last.high : null])}</div>
-    ${history('lab', one, r => [`${th(r.date)}${sub([r.place, r.note])}`, `${short(r.value)} ${esc(r.unit)}<small>${has(r.low) || has(r.high) ? `อ้างอิง ${has(r.low) ? short(r.low) : ''}–${has(r.high) ? short(r.high) : ''}` : ''}</small>`], esc(S.test))}` : '';
-  $('#view').innerHTML = `<div class="chips">${groups.map(g => `<button type="button" data-set="group" data-val="${esc(g)}" aria-pressed="${S.group === g}">${esc(g)}</button>`).join('')}</div>
+    ${history('lab', one, r => [`${th(r.date)}${sub([r.place, r.note])}`, `${short(r.value)} ${esc(r.unit)}<small>${has(r.low) || has(r.high) ? `เกณฑ์ ${refText(r)}` : ''}</small>`], esc(S.test))}` : '';
+  $('#view').innerHTML = `${chips}
     <div class="card"><h2>🧪 ${esc(S.group)}</h2>${table}</div>${detail}${labPanel()}${formHtml('lab')}`;
 }
 
@@ -642,7 +723,7 @@ function render() {
 }
 
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-go],[data-edit],[data-set],[data-test],[data-tip],[data-doc],[data-zoom],[data-ins],[data-dr],[data-paid],[data-back],#more,#themeBtn,#gear');
+  const t = e.target.closest('[data-go],[data-edit],[data-set],[data-test],[data-body],[data-tip],[data-doc],[data-zoom],[data-ins],[data-dr],[data-paid],[data-back],#more,#themeBtn,#gear');
   if (!t) return;
   const d = t.dataset;
   const redraw = () => { const y = scrollY; render(); scrollTo(0, y); };
@@ -653,6 +734,7 @@ document.addEventListener('click', e => {
   else if ('back' in d) goBack();
   else if (d.edit) { S.backY = scrollY; S.editing = { kind: d.edit, row: S.data[d.edit].find(r => r.id === d.id) }; render(); scrollTo(0, 0); }
   else if (d.set) { S[d.set] = d.val; if (d.set === 'group') S.test = ''; S.shown = 10; redraw(); }
+  else if (d.body) { S.tab = 'body'; S.editing = null; S.metric = d.body; S.shown = 10; render(); }
   else if (d.test) { S.tab = 'lab'; S.editing = null; S.group = groupOf(d.test); S.test = d.test; render(); $('#detail')?.scrollIntoView(); }
   else if (d.tip) { const tip = $('#tip'); if (tip) tip.textContent = d.tip; }
   else if (d.doc) { S.doc = S.doc === d.doc ? null : d.doc; S.zoom = false; redraw(); }

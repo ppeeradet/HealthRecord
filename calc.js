@@ -14,6 +14,16 @@ const Calc = (() => {
   const bmiLabel = b => !b ? '' : b < 18.5 ? 'ผอม' : b < 23 ? 'ปกติ' : b < 25 ? 'น้ำหนักเกิน' : b < 30 ? 'อ้วนระดับ 1' : 'อ้วนระดับ 2';
   // ค่าแล็บเทียบช่วงอ้างอิง: -1 ต่ำ, 1 สูง, 0 อยู่ในช่วงหรือไม่มีช่วง
   const flag = r => r.low !== '' && r.low != null && r.value < r.low ? -1 : r.high !== '' && r.high != null && r.value > r.high ? 1 : 0;
-  return { days, age, bmi, bmiLabel, flag };
+  // ระดับสี: 'ok' เขียว, 'soon' เหลือง, 'over' แดง, '' ไม่มีค่า
+  const bmiLevel = b => !b ? '' : b >= 25 ? 'over' : b >= 23 || b < 18.5 ? 'soon' : 'ok';
+  // ความดัน: ที่บ้าน (สมาคมความดันโลหิตสูงแห่งประเทศไทย 2022) 125/75 และ 135/85; ที่อื่น (2024) 130/80 และ 140/90
+  const bpLevel = (sys, dia, home) => {
+    if (!(sys > 0 && dia > 0)) return '';
+    const [ws, wd, hs, hd] = home ? [125, 75, 135, 85] : [130, 80, 140, 90];
+    return sys >= hs || dia >= hd ? 'over' : sys >= ws || dia >= wd ? 'soon' : 'ok';
+  };
+  // รอบเอวชายเอเชีย
+  const waistLevel = w => !(w > 0) ? '' : w >= 90 ? 'over' : 'ok';
+  return { days, age, bmi, bmiLabel, flag, bmiLevel, bpLevel, waistLevel };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

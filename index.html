@@ -9,8 +9,8 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b8f79">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="touch" href="icon-180.png?v=5">
-<link rel="icon" href="icon-180.png?v=5">
+<link rel="apple-touch-icon" id="touch" href="icon-180.png?v=6">
+<link rel="icon" href="icon-180.png?v=6">
 <title>Health Rec</title>
 <style>
 :root{color-scheme:light;--ink:#3a2140;--mute:#7d6383;--card:#fff;--good:#14683a;--goodbg:#d5f6e0;--warn:#8a4a00;--warnbg:#ffedbd;--bad:#b3123b;--badbg:#ffdbe3}
@@ -83,12 +83,21 @@ nav button[aria-pressed=true]{background:var(--soft);color:var(--acc)}
 #toast{position:fixed;left:14px;right:14px;bottom:calc(82px + env(safe-area-inset-bottom));max-width:490px;margin:0 auto;background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px}
 #toast[hidden]{display:none}
 td.out{color:var(--bad);font-weight:700}.lab td,.lab th{white-space:nowrap;font-size:14px}.lab td:first-child{white-space:normal}.lab tr.tap{cursor:pointer}
+.btable td{vertical-align:middle;white-space:nowrap}.btable td:first-child{white-space:normal}.btable tr.tap{cursor:pointer}.btable small{font-size:12px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.val{display:inline-block;border-radius:8px;padding:2px 8px;font-weight:700;white-space:nowrap}
+.down{color:var(--good);font-weight:700}.up{color:var(--warn);font-weight:700}.flat{color:var(--mute)}
+.legend2{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12px}.legend2 .val{font-weight:600}.legend2 small{flex-basis:100%}
+.tile.ok{background:var(--goodbg);border-color:var(--goodbg)}.tile.soon{background:var(--warnbg);border-color:var(--warnbg)}.tile.over{background:var(--badbg);border-color:var(--badbg)}
+.btable.all td,.btable.all th{padding:7px 2px;font-size:14px}.btable.all td.ref{font-size:12px;color:var(--mute);white-space:nowrap}.btable.all td small{font-size:11px}
+.btable tr.grp td{color:var(--acc);font-weight:700;background:var(--soft);text-align:left;padding:5px 8px}
+.lab .val{padding:1px 5px;font-weight:600}.lab td small{font-size:11px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.grid2>div{min-width:0}
 </style>
 </head>
 <body>
 <header><div class="who">
-  <img id="avatar" src="icon-180.png?v=5" alt="">
+  <img id="avatar" src="icon-180.png?v=6" alt="">
   <div class="grow"><h1>Health Rec</h1><p id="age"></p></div>
   <button id="themeBtn" aria-label="สลับธีม">🎨</button>
   <button id="gear" aria-label="ตั้งค่า">⚙️</button>
@@ -96,7 +105,7 @@ td.out{color:var(--bad);font-weight:700}.lab td,.lab th{white-space:nowrap;font-
 <main id="view" aria-live="polite"></main>
 <div id="toast" hidden role="status"></div>
 <nav id="nav"></nav>
-<script src="calc.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="calc.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
