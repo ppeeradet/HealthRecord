@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '17';
+const VERSION = '18';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,10 +73,10 @@ function toast(msg) {
 const BACK = '<button type="button" class="back" data-back>‹ ย้อนกลับ</button>';
 function goBack() {
   if (S.tab === 'settings') S.tab = S.from || 'home';
-  S.editing = null; S.ins = null; S.dr = null; S.prefill = null;
+  S.editing = null; S.ins = null; S.dr = null; S.ot = null; S.prefill = null;
   render(); scrollTo(0, S.backY || 0);
 }
-function go(tab) { if (tab === 'settings' && S.tab !== 'settings') { S.from = S.tab; S.backY = scrollY; } S.ins = null; S.dr = null; S.tab = tab; S.editing = null; S.prefill = null; S.shown = PAGE; render(); scrollTo(0, 0); }
+function go(tab) { if (tab === 'settings' && S.tab !== 'settings') { S.from = S.tab; S.backY = scrollY; } S.ins = null; S.dr = null; S.ot = null; S.tab = tab; S.editing = null; S.prefill = null; S.shown = PAGE; render(); scrollTo(0, 0); }
 
 /* ---------- ฟอร์มกลาง: เพิ่ม/แก้/ลบ ใช้ร่วมกันทุกประเภท ---------- */
 function field(f, v) {
@@ -540,10 +540,58 @@ function viewDoctors(tabs) {
   };
 }
 
+/* ---------- บันทึกอื่นๆ (เช่น ราคายา) ---------- */
+// เก็บในแท็บ ข้อมูลส่วนตัว เป็น key ot{n}_{ช่อง} จึงไม่ต้องแก้ Apps Script / Deploy ใหม่
+const OT_FIELDS = () => [['title', 'หัวข้อ'], ['text', 'รายละเอียด', 'textarea']];
+function others() {
+  const p = S.data.profile;
+  return Object.keys(p).map(k => /^ot(\d+)_title$/.exec(k)?.[1]).filter(n => n && p[`ot${n}_title`]).sort((a, b) => a - b)
+    .map(n => ({ n, ...Object.fromEntries(OT_FIELDS().map(([k]) => [k, p[`ot${n}_${k}`] || ''])) }));
+}
+function viewOthers(tabs) {
+  const list = others(), old = list.find(x => x.n === S.ot);
+  const form = `<form class="${old ? 'card' : ''}" id="otf" novalidate>${old ? BACK + '<h2>✏️ แก้ไขบันทึก</h2>' : ''}
+    ${OT_FIELDS().map(f => field(f, old?.[f[0]] ?? '')).join('')}<button class="primary">${old ? 'บันทึกการแก้ไข' : 'บันทึก'}</button>
+    ${old ? '<div class="row" style="margin-top:10px"><button type="button" id="otCancel">ยกเลิก</button><button type="button" id="otRemove" class="danger">ลบบันทึกนี้</button></div>' : ''}</form>`;
+  const card = x => `<div class="card ins"><h2>📝 ${esc(x.title)}</h2><div style="line-height:1.7;margin-top:6px">${text(x.text)}</div>
+    <div class="row" style="margin-top:10px"><button type="button" data-ot="${x.n}">✏️ แก้ไข</button></div></div>`;
+  $('#view').innerHTML = old ? form : tabs + (list.length ? list.map(card).join('') : '<div class="card"><div class="hint">ยังไม่มีบันทึก เช่น ราคายา ข้อมูลที่ไม่เข้าหมวดอื่น</div></div>') + `<div class="card"><details${list.length ? '' : ' open'}><summary>➕ เพิ่มบันทึก</summary>${form}</details></div>`;
+  const f = $('#otf');
+  const send = async (work, msg) => {
+    if (S.busy) return;
+    S.busy = true; f.querySelector('.primary').disabled = true;
+    try { await work(); S.ot = null; render(); scrollTo(0, 0); toast(msg); }
+    catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message); f.querySelector('.primary').disabled = false; }
+    S.busy = false;
+  };
+  let slot = old?.n;
+  f.onsubmit = e => {
+    e.preventDefault();
+    const long = tooLong(OT_FIELDS());
+    if (long) return toast(long);
+    const row = Object.fromEntries(OT_FIELDS().map(([k]) => [k, $('#f_' + k).value.trim()]));
+    if (!row.title) return toast('ใส่หัวข้อ');
+    send(async () => {
+      if (!slot) {
+        // โหลดใหม่ก่อนเลือกช่อง กันทับบันทึกที่เพิ่มจากเครื่องอื่น
+        await api('load');
+        for (slot = 1; S.data.profile[`ot${slot}_title`]; slot++);
+      }
+      await saveKeys(Object.fromEntries(Object.entries(row).map(([k, v]) => [`ot${slot}_${k}`, v])));
+    }, 'บันทึกแล้ว');
+  };
+  if ($('#otCancel')) $('#otCancel').onclick = () => { S.ot = null; render(); scrollTo(0, 0); };
+  if ($('#otRemove')) $('#otRemove').onclick = e => {
+    if (!e.target.dataset.sure) { e.target.dataset.sure = '1'; e.target.textContent = 'แตะอีกครั้งเพื่อลบ (กู้ไม่ได้)'; return; }
+    send(() => saveKeys(Object.fromEntries(OT_FIELDS().map(([k]) => [`ot${old.n}_${k}`, '']))), 'ลบแล้ว');
+  };
+}
+
 function viewMed() {
   if (S.editing) { $('#view').innerHTML = formHtml(S.editing.kind); return; }
-  const tabs = seg('sub', [['visit', '🏥 พบแพทย์'], ['doctor', '👨‍⚕️ บันทึกแพทย์'], ['med', '💊 ยา'], ['donation', '🩸 Blood Donate'], ['vaccine', '💉 วัคซีน']]);
+  const tabs = seg('sub', [['visit', '🏥 พบแพทย์'], ['doctor', '👨‍⚕️ บันทึกแพทย์'], ['med', '💊 ยา'], ['donation', '🩸 Blood Donate'], ['vaccine', '💉 วัคซีน'], ['other', '📝 อื่นๆ']]);
   if (S.sub === 'doctor') return viewDoctors(tabs);
+  if (S.sub === 'other') return viewOthers(tabs);
   let body;
   if (S.sub === 'med') {
     const line = r => [`<b>${esc(r.name)}</b> ${esc(r.dose)}${sub([r.how, r.note])}`, `<small>${r.date ? 'เริ่ม ' + th(r.date) : ''}${r.stop ? '<br>หยุด ' + th(r.stop) : ''}</small>`];
@@ -579,6 +627,7 @@ function csv() {
   blocks.unshift([q('ข้อมูลส่วนตัว'), ...PROFILE.map(([k, n]) => `${q(n)},${q(p[k])}`)].join('\n'));
   for (const x of policies()) blocks.push([q(`ประกัน ${x.company}`), ...INS_FIELDS().map(([k, n]) => `${q(n)},${q(x[k])}`)].join('\n'));
   for (const x of doctors()) blocks.push([q(`แพทย์ ${x.name}`), ...DR_FIELDS().map(([k, n]) => `${q(n)},${q(x[k])}`)].join('\n'));
+  for (const x of others()) blocks.push([q(`บันทึก ${x.title}`), `${q('รายละเอียด')},${q(x.text)}`].join('\n'));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + blocks.join('\n\n')], { type: 'text/csv' }));
   a.download = `HealthRecord_${today()}.csv`;
@@ -803,7 +852,7 @@ function render() {
 
 document.addEventListener('click', e => {
   if (e.target.closest('a')) return;
-  const t = e.target.closest('[data-go],[data-add],[data-edit],[data-set],[data-test],[data-body],[data-tip],[data-doc],[data-zoom],[data-ins],[data-dr],[data-wide],[data-paid],[data-back],#more,#themeBtn,#gear');
+  const t = e.target.closest('[data-go],[data-add],[data-edit],[data-set],[data-test],[data-body],[data-tip],[data-doc],[data-zoom],[data-ins],[data-dr],[data-ot],[data-wide],[data-paid],[data-back],#more,#themeBtn,#gear');
   if (!t) return;
   const d = t.dataset;
   const redraw = () => { const y = scrollY; render(); scrollTo(0, y); };
@@ -827,6 +876,7 @@ document.addEventListener('click', e => {
   else if (d.wide) { wide.has(d.wide) ? wide.delete(d.wide) : wide.add(d.wide); redraw(); }
   else if (d.ins) { S.backY = scrollY; S.ins = d.ins; render(); scrollTo(0, 0); }
   else if (d.dr) { S.backY = scrollY; S.dr = d.dr; render(); scrollTo(0, 0); }
+  else if (d.ot) { S.backY = scrollY; S.ot = d.ot; render(); scrollTo(0, 0); }
   else if (d.paid) markPaid(t);
   else if (t.id === 'more') { S.shown += PAGE; redraw(); }
 });
