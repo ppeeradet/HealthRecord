@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '16';
+const VERSION = '17';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -542,7 +542,7 @@ function viewDoctors(tabs) {
 
 function viewMed() {
   if (S.editing) { $('#view').innerHTML = formHtml(S.editing.kind); return; }
-  const tabs = seg('sub', [['visit', '🏥 พบแพทย์'], ['doctor', '👨‍⚕️ บันทึกแพทย์'], ['med', '💊 ยา'], ['donation', '🩸 บริจาค'], ['vaccine', '💉 วัคซีน']]);
+  const tabs = seg('sub', [['visit', '🏥 พบแพทย์'], ['doctor', '👨‍⚕️ บันทึกแพทย์'], ['med', '💊 ยา'], ['donation', '🩸 Blood Donate'], ['vaccine', '💉 วัคซีน']]);
   if (S.sub === 'doctor') return viewDoctors(tabs);
   let body;
   if (S.sub === 'med') {
