@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '14';
+const VERSION = '15';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -212,9 +212,12 @@ function chart(series, unit, band = []) {
   lo -= pad; hi += pad;
   const W = 360, H = 230, L = 40, R = 10, T = 8, B = 22;
   const x = d => L + (t(d) - x0) / (x1 - x0) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-  const dec = hi - lo < 5 ? 1 : 0;
+  // เส้นแกนตั้งใช้ช่วงลงตัว 1, 2, 5 และทศนิยมตามช่วง ตัวเลขจึงไม่ซ้ำกันและตรงกับตำแหน่งเส้น
+  const rough = (hi - lo) / 5, unit10 = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map(m => m * unit10).find(v => v >= rough * 0.999);
+  const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
   let g = '';
-  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(dec)}</text>`; }
+  for (let k = Math.ceil(lo / step); k * step <= hi; k++) { const v = k * step; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(dec)}</text>`; }
   band.forEach(v => { if (has(v)) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#c2185b" stroke-dasharray="5 4"/>`; });
   const dates = all.map(p => p.date).sort();
   g += `<text x="${L}" y="${H - 6}">${th(dates[0])}</text>${dates.length > 1 && dates[0] !== dates.at(-1) ? `<text x="${W - R}" y="${H - 6}" text-anchor="end">${th(dates.at(-1))}</text>` : ''}`;
