@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '9';
+const VERSION = '10';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -334,7 +334,7 @@ function labLines(list) {
   const names = uniq([...TESTS.map(t => t[0]), ...list.map(r => r.test)]).filter(n => list.some(r => r.test === n));
   return names.map(n => {
     const one = list.filter(r => r.test === n), ref = refText(refOf(one.at(-1)));
-    return { name: n, unit: one.at(-1).unit, list: one, show: labValue, range: ref ? `เกณฑ์ ${esc(ref)}` : 'ไม่มีเกณฑ์', attr: `data-test="${esc(n)}"` };
+    return { name: n, unit: one.at(-1).unit, list: one, show: labValue, range: ref ? esc(ref) : '–', attr: `data-test="${esc(n)}"` };
   });
 }
 
@@ -346,9 +346,9 @@ function overview() {
   const line = (name, unit, list, show, range, m) => ({ name, unit, list, show, range, attr: `data-body="${m}"` });
   const bodyLines = [
     line('น้ำหนัก', 'กก.', of('weight'), r => `<b>${short(r.weight)}</b>`, num(p.targetHigh) > 0 ? `เป้า ${short(p.targetLow)}–${short(p.targetHigh)}` : 'ไม่ได้ตั้งเป้า', 'weight'),
-    line('BMI', '', of('weight').filter(r => bmi(r)), r => val(Calc.bmiLevel(bmi(r)), nf(bmi(r), 1)), 'เกณฑ์ 18.5–22.9', 'weight'),
+    line('BMI', '', of('weight').filter(r => bmi(r)), r => val(Calc.bmiLevel(bmi(r)), nf(bmi(r), 1)), '18.5–22.9', 'weight'),
     line('ความดัน', 'mmHg', of('sys'), r => val(bpOf(r), `${short(r.sys)}/${short(r.dia)}`), 'บ้าน &lt;125/75<br>ที่อื่น &lt;130/80', 'bp'),
-    line('ชีพจร', 'ครั้ง/นาที', of('pulse'), r => `<b>${short(r.pulse)}</b>`, 'เกณฑ์ 60–100', 'bp')
+    line('ชีพจร', 'ครั้ง/นาที', of('pulse'), r => `<b>${short(r.pulse)}</b>`, '60–100', 'bp')
   ];
   const groups = uniq([...TESTS.map(t => t[2]), ...lab.map(r => groupOf(r.test))]);
   return `${matrix('ร่างกาย', bodyLines)}${groups.map(g => matrix(g, labLines(lab.filter(r => groupOf(r.test) === g)))).join('')}
