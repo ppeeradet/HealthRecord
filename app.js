@@ -1,8 +1,19 @@
 (() => {
-const VERSION = '8';
+const VERSION = '9';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// ลิงก์ที่พิมพ์ไว้ในข้อความให้กดได้ (รับข้อความที่ escape แล้วเท่านั้น)
+const URL_RE = /(https?:\/\/(?:&amp;|[^\s<>&])+[^\s<>&.,)·])/;
+function linkName(u) {
+  if (/maps\.app\.goo\.gl|goo\.gl\/maps|google\.[a-z.]+\/maps|maps\.google|maps\.apple\.com/.test(u)) return 'เปิดแผนที่';
+  if (/^https?:\/\/(lin\.ee|line\.me)\//.test(u)) return 'เปิด LINE';
+  if (/^https?:\/\/([a-z]+\.)?(facebook\.com|fb\.me)\//.test(u)) return 'เปิดเพจ';
+  return u.split('/')[2];
+}
+const anchor = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text} ↗</a>`;
+const linkify = (html, other = x => x) => String(html).split(URL_RE).map((part, i) => i % 2 ? anchor(part, linkName(part)) : other(part)).join('');
+const text = v => linkify(esc(v)).replace(/\n/g, '<br>');
 const nf = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
 const num = v => v === '' || v == null ? NaN : Number(v);
 const short = n => Number.isFinite(num(n)) ? String(+num(n).toFixed(2)) : '–';
@@ -162,7 +173,7 @@ function history(kind, list, line, title = 'ประวัติ') {
   const items = [...list].reverse().slice(0, S.shown);
   return `<div class="card"><h2>${title} (${list.length})</h2><div class="hint">แตะเพื่อแก้ไขหรือลบ</div><ul>${items.map(r => { const [a, b] = line(r); return `<li class="tap" tabindex="0" role="button" data-edit="${kind}" data-id="${esc(r.id)}"><span>${a}</span><span>${b}</span></li>`; }).join('')}</ul>${list.length > S.shown ? '<button type="button" class="link" id="more">ดูเพิ่ม</button>' : ''}</div>`;
 }
-const sub = parts => `<small>${esc(parts.filter(Boolean).join(' · '))}</small>`;
+const sub = parts => `<small>${linkify(esc(parts.filter(Boolean).join(' · ')))}</small>`;
 const seg = (key, list) => `<div class="seg">${list.map(([v, n]) => `<button type="button" data-set="${key}" data-val="${esc(v)}" aria-pressed="${S[key] === v}">${n}</button>`).join('')}</div>`;
 
 /* ---------- กราฟ: แยกเส้นตามสถานที่/เครื่องวัด เพราะค่าจากคนละเครื่องเทียบกันตรงๆ ไม่ได้ ---------- */
@@ -299,38 +310,50 @@ function labValue(r) {
 }
 const dm = iso => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${MON[m - 1]} ${String(y + 543).slice(2)}`; };
 
-// หน้ารวมทุกค่า: ค่าล่าสุด ครั้งก่อน และช่วงเกณฑ์
+// ตารางเทียบตามครั้งที่วัด: ล่าสุดอยู่ซ้าย แสดง 3 ครั้ง กดขยายแล้วเลื่อนดูย้อนหลังได้ (คอลัมน์รายการอยู่กับที่)
+const SHOWN_COLS = 3;
+const wide = new Set();
+// หนึ่งคอลัมน์ต่อหนึ่งวัน ถ้าวันเดียวกันวัดหลายครั้งให้แสดงซ้อนกันในช่อง
+function matrix(title, lines) {
+  const all = lines.flatMap(l => l.list);
+  const cols = uniq(all.map(r => r.date)).sort().reverse();
+  if (!cols.length) return `<div class="card"><h2>${esc(title)}</h2><div class="hint">ยังไม่มีผลบันทึก</div></div>`;
+  const open = wide.has(title), shown = open ? cols : cols.slice(0, SHOWN_COLS);
+  const head = shown.map(d => `<th>${dm(d)}${uniq(all.filter(r => r.date === d && r.place).map(r => r.place)).map(p => `<small>${esc(p)}</small>`).join('')}</th>`).join('');
+  const cells = l => {
+    // รายการที่ไม่ได้ตรวจในช่วงที่แสดง ยังต้องเห็นค่าล่าสุด
+    const last = l.list.at(-1);
+    if (!shown.some(d => l.list.some(r => r.date === d))) return `<td class="older" colspan="${shown.length}">${l.show(last)}<small>ตรวจล่าสุด ${dm(last.date)}</small></td>`;
+    return shown.map(d => `<td>${l.list.filter(r => r.date === d).map(l.show).join('<br>') || '–'}</td>`).join('');
+  };
+  const body = lines.filter(l => l.list.length).map(l => `<tr class="tap" tabindex="0" ${l.attr}><td>${esc(l.name)}<small>${l.range}</small>${l.unit ? `<small>${esc(l.unit)}</small>` : ''}</td>${cells(l)}</tr>`).join('');
+  const more = cols.length > SHOWN_COLS ? `<button type="button" class="link" data-wide="${esc(title)}" aria-expanded="${open}">${open ? `ย่อ เหลือ ${SHOWN_COLS} ครั้งล่าสุด` : `ดูทั้งหมด ${cols.length} ครั้ง`}</button>${open ? '<div class="hint">ปัดตารางไปทางซ้ายเพื่อดูค่าเก่า</div>' : ''}` : '';
+  return `<div class="card"><h2>${esc(title)}</h2><div class="mx"><table style="--n:${shown.length}"><tr><th>รายการ</th>${head}</tr>${body}</table></div>${more}</div>`;
+}
+function labLines(list) {
+  const names = uniq([...TESTS.map(t => t[0]), ...list.map(r => r.test)]).filter(n => list.some(r => r.test === n));
+  return names.map(n => {
+    const one = list.filter(r => r.test === n), ref = refText(refOf(one.at(-1)));
+    return { name: n, unit: one.at(-1).unit, list: one, show: labValue, range: ref ? `เกณฑ์ ${esc(ref)}` : 'ไม่มีเกณฑ์', attr: `data-test="${esc(n)}"` };
+  });
+}
+
+// หน้ารวมทุกค่า: ตารางเทียบแยกตามหมวด พร้อมช่วงเกณฑ์ใต้ชื่อรายการ
 function overview() {
   const p = S.data.profile, body = rows('body'), lab = rows('lab');
-  const head = '<tr><th>รายการ</th><th>ล่าสุด</th><th>ครั้งก่อน</th><th>เกณฑ์</th></tr>';
-  const section = name => `<tr class="grp"><td colspan="4">${esc(name)}</td></tr>`;
-  const cell = (r, html) => r ? `${html}<small>${dm(r.date)}</small>` : '–';
-  const line = (name, unit, list, show, range, attr) => {
-    if (!list.length) return '';
-    const last = list.at(-1), prev = list.at(-2);
-    return `<tr class="tap" tabindex="0" ${attr}><td>${esc(name)}${unit ? `<small>${esc(unit)}</small>` : ''}</td><td>${cell(last, show(last))}</td><td>${cell(prev, prev ? show(prev) : '')}</td><td class="ref">${range}</td></tr>`;
-  };
   const of = key => body.filter(r => has(r[key]));
   const bmi = r => Calc.bmi(num(r.weight), num(p.height));
-  const go = m => `data-body="${m}"`;
-  const bodyRows = [
-    line('น้ำหนัก', 'กก.', of('weight'), r => `<b>${short(r.weight)}</b>`, num(p.targetHigh) > 0 ? `เป้า ${short(p.targetLow)}–${short(p.targetHigh)}` : '–', go('weight')),
-    line('BMI', '', of('weight').filter(r => bmi(r)), r => val(Calc.bmiLevel(bmi(r)), nf(bmi(r), 1)), '18.5–22.9', go('weight')),
-    line('ความดัน', 'mmHg', of('sys'), r => val(bpOf(r), `${short(r.sys)}/${short(r.dia)}`), 'บ้าน &lt;125/75<br>ที่อื่น &lt;130/80', go('bp')),
-    line('ชีพจร', 'ครั้ง/นาที', of('pulse'), r => `<b>${short(r.pulse)}</b>`, '60–100', go('bp'))
-  ].join('');
+  const line = (name, unit, list, show, range, m) => ({ name, unit, list, show, range, attr: `data-body="${m}"` });
+  const bodyLines = [
+    line('น้ำหนัก', 'กก.', of('weight'), r => `<b>${short(r.weight)}</b>`, num(p.targetHigh) > 0 ? `เป้า ${short(p.targetLow)}–${short(p.targetHigh)}` : 'ไม่ได้ตั้งเป้า', 'weight'),
+    line('BMI', '', of('weight').filter(r => bmi(r)), r => val(Calc.bmiLevel(bmi(r)), nf(bmi(r), 1)), 'เกณฑ์ 18.5–22.9', 'weight'),
+    line('ความดัน', 'mmHg', of('sys'), r => val(bpOf(r), `${short(r.sys)}/${short(r.dia)}`), 'บ้าน &lt;125/75<br>ที่อื่น &lt;130/80', 'bp'),
+    line('ชีพจร', 'ครั้ง/นาที', of('pulse'), r => `<b>${short(r.pulse)}</b>`, 'เกณฑ์ 60–100', 'bp')
+  ];
   const groups = uniq([...TESTS.map(t => t[2]), ...lab.map(r => groupOf(r.test))]);
-  const labRows = groups.map(g => {
-    const names = uniq([...TESTS.map(t => t[0]), ...lab.map(r => r.test)]).filter(n => groupOf(n) === g && lab.some(r => r.test === n));
-    if (!names.length) return TESTS.some(t => t[2] === g) ? `${section(g)}<tr><td colspan="4" class="ref">ยังไม่มีผลบันทึก</td></tr>` : '';
-    return section(g) + names.map(n => {
-      const list = lab.filter(r => r.test === n), ref = refOf(list.at(-1));
-      return line(n, list.at(-1).unit, list, labValue, refText(ref) || '–', `data-test="${esc(n)}"`);
-    }).join('');
-  }).join('');
-  return `<div class="card"><table class="btable all">${head}${bodyRows ? section('ร่างกาย') + bodyRows : ''}${labRows}</table>
-    <div class="legend2">${val('ok', 'อยู่ในเกณฑ์')} ${val('soon', 'เฝ้าระวัง')} ${val('over', 'นอกเกณฑ์')} ${val('none', 'ไม่มีเกณฑ์')}</div>
-    <div class="hint">แตะแถวเพื่อดูประวัติ · "ครั้งก่อน" อาจวัดคนละที่ · เกณฑ์แล็บตามใบผลล่าสุดที่ระบุช่วงไว้ (ไม่ใช่เป้าที่แพทย์ตั้งให้เฉพาะคุณ)</div></div>`;
+  return `${matrix('ร่างกาย', bodyLines)}${groups.map(g => matrix(g, labLines(lab.filter(r => groupOf(r.test) === g)))).join('')}
+    <div class="card"><div class="legend2">${val('ok', 'อยู่ในเกณฑ์')} ${val('soon', 'เฝ้าระวัง')} ${val('over', 'นอกเกณฑ์')} ${val('none', 'ไม่มีเกณฑ์')}</div>
+    <div class="hint">ล่าสุดอยู่ซ้าย · แตะแถวเพื่อดูประวัติ · เกณฑ์แล็บตามใบผลล่าสุดที่ระบุช่วงไว้ (ไม่ใช่เป้าที่แพทย์ตั้งให้เฉพาะคุณ)</div></div>`;
 }
 function labPanel() {
   const names = TESTS.filter(t => t[2] === S.group).map(t => t[0]);
@@ -378,15 +401,13 @@ function viewLab() {
   const chips = `<div class="chips">${groups.map(g => `<button type="button" data-set="group" data-val="${esc(g)}" aria-pressed="${S.group === g}">${esc(g === ALL ? '📋 รวมทุกค่า' : g)}</button>`).join('')}</div>`;
   if (S.group === ALL) { $('#view').innerHTML = `${chips}${overview()}${formHtml('lab')}`; return; }
   const list = all.filter(r => groupOf(r.test) === S.group);
-  const dates = uniq(list.map(r => r.date)).sort().reverse().slice(0, 4);
-  const tests = uniq([...TESTS.map(t => t[0]), ...list.map(r => r.test)]).filter(n => list.some(r => r.test === n));
-  const table = list.length ? `<div class="cmp lab"><table><tr><th>รายการ</th>${dates.map(d => { const [y, m, dd] = d.split('-').map(Number); return `<th>${dd} ${MON[m - 1]}<br>${y + 543}</th>`; }).join('')}</tr>${tests.map(n => `<tr class="tap" tabindex="0" data-test="${esc(n)}"><td>${esc(n)}<small>${refText(refOf(list.filter(x => x.test === n).at(-1))) ? `เกณฑ์ ${refText(refOf(list.filter(x => x.test === n).at(-1)))}` : 'ไม่มีเกณฑ์'}</small></td>${dates.map(d => { const r = list.filter(x => x.test === n && x.date === d).pop(); return `<td>${r ? labValue(r) : '–'}</td>`; }).join('')}</tr>`).join('')}</table></div><div class="hint">ล่าสุดอยู่ซ้าย · แตะแถวเพื่อดูกราฟและประวัติ</div>` : '<div class="hint">ยังไม่มีผลในกลุ่มนี้</div>';
+  const table = matrix(`🧪 ${S.group}`, labLines(list));
   const one = list.filter(r => r.test === S.test);
   const last = one.at(-1);
   const detail = last ? `<div class="card" id="detail"><h2>📈 ${esc(S.test)} (${esc(last.unit)})</h2>${chart(byPlace(one, 'value'), last.unit, [has(last.low) ? last.low : null, has(last.high) ? last.high : null])}</div>
     ${history('lab', one, r => [`${th(r.date)}${sub([r.place, r.note])}`, `${short(r.value)} ${esc(r.unit)}<small>${has(r.low) || has(r.high) ? `เกณฑ์ ${refText(r)}` : ''}</small>`], esc(S.test))}` : '';
   $('#view').innerHTML = `${chips}
-    <div class="card"><h2>🧪 ${esc(S.group)}</h2>${table}</div>${detail}${labPanel()}${formHtml('lab')}`;
+    ${table}${detail}${labPanel()}${formHtml('lab')}`;
 }
 
 function viewExercise() {
@@ -404,7 +425,7 @@ function viewExercise() {
 // เก็บในแท็บ ข้อมูลส่วนตัว เป็น key dr{n}_{ช่อง} จึงไม่ต้องแก้ Apps Script / Deploy ใหม่
 const WEEK = [['mon', 'จันทร์'], ['tue', 'อังคาร'], ['wed', 'พุธ'], ['thu', 'พฤหัสบดี'], ['fri', 'ศุกร์'], ['sat', 'เสาร์'], ['sun', 'อาทิตย์']];
 const DR_FIELDS = () => [['name', 'ชื่อแพทย์'], ['dept', 'แผนก / ความเชี่ยวชาญ'], ['hospital', 'โรงพยาบาล'], ['room', 'สถานที่ / ห้องตรวจ'],
-  ...WEEK.map(([k, n]) => [k, `เวลาตรวจ วัน${n}`]), ['off', 'หยุด / งดตรวจ'], ['tel', 'โทร', 'tel'], ['fb', 'ลิงก์ Facebook (https://…)'], ['note', 'อื่นๆ', 'textarea']];
+  ...WEEK.map(([k, n]) => [k, `เวลาตรวจ วัน${n}`]), ['off', 'หยุด / งดตรวจ'], ['tel', 'โทร', 'tel'], ['map', 'ลิงก์แผนที่ (Google Maps)'], ['fb', 'ลิงก์ Facebook (https://…)'], ['line', 'LINE (@ไอดี หรือลิงก์ https://…)'], ['note', 'อื่นๆ', 'textarea']];
 
 function doctors() {
   const p = S.data.profile;
@@ -412,10 +433,19 @@ function doctors() {
     .map(n => ({ n, ...Object.fromEntries(DR_FIELDS().map(([k]) => [k, p[`dr${n}_${k}`] || ''])) }));
 }
 
+// รับได้ทั้งลิงก์ https, @ไอดีบัญชีทางการ และไอดีส่วนตัว
+function lineHref(v) {
+  if (/^https:\/\//.test(v)) return v;
+  if (/^@[\w.-]+$/.test(v)) return `https://line.me/R/ti/p/${encodeURIComponent(v)}`;
+  return /^[\w.-]+$/.test(v) ? `https://line.me/R/ti/p/~${v}` : '';
+}
+
 function doctorCard(x) {
   const item = (label, html) => html ? `<dt>${label}</dt><dd>${html}</dd>` : '';
-  const days = WEEK.map(([k, n]) => item(n, esc(x[k]))).join('');
-  const other = item('สถานที่', esc(x.room)) + item('หยุด', esc(x.off)) + item('โทร', x.tel && phone(x.tel)) + item('Facebook', x.fb && (/^https:\/\//.test(x.fb) ? `<a href="${esc(x.fb)}" target="_blank" rel="noopener noreferrer">เปิดเพจ ↗</a>` : esc(x.fb))) + item('อื่นๆ', esc(x.note).replace(/\n/g, '<br>'));
+  const days = WEEK.map(([k, n]) => item(n, text(x[k]))).join('');
+  const web = (v, name) => v && (/^https?:\/\//.test(v) ? anchor(esc(v), name) : text(v));
+  const line = x.line && (lineHref(x.line) ? anchor(esc(lineHref(x.line)), /^https?:/.test(x.line) ? 'เปิด LINE' : esc(x.line)) : esc(x.line));
+  const other = item('สถานที่', text(x.room)) + item('แผนที่', web(x.map, 'เปิดแผนที่')) + item('หยุด', text(x.off)) + item('โทร', x.tel && phone(x.tel)) + item('Facebook', web(x.fb, 'เปิดเพจ')) + item('LINE', line) + item('อื่นๆ', text(x.note));
   return `<div class="card ins"><h2>👨‍⚕️ ${esc(x.name)}</h2><div class="hint">${[x.dept, x.hospital].filter(Boolean).map(esc).join(' · ')}</div>
     ${days ? `<h3>ตารางออกตรวจ</h3><dl>${days}</dl>` : ''}${other ? `<h3>ข้อมูลอื่น</h3><dl>${other}</dl>` : ''}
     <div class="row" style="margin-top:10px"><button type="button" data-dr="${x.n}">✏️ แก้ไข</button></div></div>`;
@@ -481,7 +511,7 @@ function viewMed() {
 
 function sos() {
   const p = S.data.profile;
-  const tel = s => esc(s).replace(/0\d{1,2}[- ]?\d{3}[- ]?\d{3,4}/g, m => `<a href="tel:${m.replace(/[- ]/g, '')}">${m}</a>`);
+  const tel = s => linkify(esc(s), t => t.replace(/0\d{1,2}[- ]?\d{3}[- ]?\d{3,4}/g, m => `<a href="tel:${m.replace(/[- ]/g, '')}">${m}</a>`));
   const items = PROFILE.filter(([k]) => !/^(contact|target|height)/.test(k) && p[k]).map(([k, n]) => `<dt>${n}</dt><dd>${k === 'birth' ? th(p[k]) : tel(p[k])}</dd>`);
   const contacts = [1, 2].filter(n => p[`contact${n}`] || p[`contact${n}Name`]).map(n => `<dt>ติดต่อฉุกเฉิน ${n}</dt><dd>${esc([p[`contact${n}Name`], p[`contact${n}Rel`] && `(${p[`contact${n}Rel`]})`].filter(Boolean).join(' '))}<br>${tel(p[`contact${n}`] || '')}</dd>`);
   return `<div class="card sos"><details><summary>🆘 ข้อมูลฉุกเฉิน</summary><dl>${[...items, ...contacts].join('')}</dl><button type="button" class="link" data-go="settings">แก้ไขข้อมูล</button></details></div>`;
@@ -603,7 +633,7 @@ function policyCard(x) {
   const tag = d => d ? ` <span class="tag ${dueTag(d)[0]}">${dueTag(d)[1]}</span>` : '';
   const limits = INS_LIMITS.filter(([k]) => k !== 'total').map(([k, n]) => limitBlock(n, x[k])).join('') + limitBlock(INS_OTHER, x.limitOther);
   const pay = item('เบี้ยต่องวด', x.premium && `${money(x.premium)}${x.freq ? ' · ' + esc(x.freq) : ''}`) + item('จ่ายครั้งถัดไป', x.due && th(x.due) + tag(x.due)) + item('คุ้มครองถึง', x.end && th(x.end) + tag(x.end));
-  const other = item('เลขกรมธรรม์', esc(x.policy)) + item('ตัวแทน', [esc(x.agent), x.agentTel && phone(x.agentTel)].filter(Boolean).join('<br>')) + item('สายด่วน', x.hotline && phone(x.hotline)) + item('หมายเหตุ', esc(x.note).replace(/\n/g, '<br>'));
+  const other = item('เลขกรมธรรม์', esc(x.policy)) + item('ตัวแทน', [esc(x.agent), x.agentTel && phone(x.agentTel)].filter(Boolean).join('<br>')) + item('สายด่วน', x.hotline && phone(x.hotline)) + item('หมายเหตุ', text(x.note));
   const block = (title, body) => body ? `<h3>${title}</h3><dl>${body}</dl>` : '';
   return `<div class="card ins"><h2>🛡️ ${esc(x.company)}</h2>${x.plan ? `<div class="hint">${esc(x.plan)}</div>` : ''}
     ${limitBlock(INS_LIMITS[0][1], x.total)}${block('การจ่ายเบี้ย', pay)}
@@ -720,7 +750,8 @@ function render() {
 }
 
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-go],[data-add],[data-edit],[data-set],[data-test],[data-body],[data-tip],[data-doc],[data-zoom],[data-ins],[data-dr],[data-paid],[data-back],#more,#themeBtn,#gear');
+  if (e.target.closest('a')) return;
+  const t = e.target.closest('[data-go],[data-add],[data-edit],[data-set],[data-test],[data-body],[data-tip],[data-doc],[data-zoom],[data-ins],[data-dr],[data-wide],[data-paid],[data-back],#more,#themeBtn,#gear');
   if (!t) return;
   const d = t.dataset;
   const redraw = () => { const y = scrollY; render(); scrollTo(0, y); };
@@ -741,6 +772,7 @@ document.addEventListener('click', e => {
   else if (d.tip) { const tip = $('#tip'); if (tip) tip.textContent = d.tip; }
   else if (d.doc) { S.doc = S.doc === d.doc ? null : d.doc; S.zoom = false; redraw(); }
   else if (d.zoom) { S.zoom = !S.zoom; redraw(); }
+  else if (d.wide) { wide.has(d.wide) ? wide.delete(d.wide) : wide.add(d.wide); redraw(); }
   else if (d.ins) { S.backY = scrollY; S.ins = d.ins; render(); scrollTo(0, 0); }
   else if (d.dr) { S.backY = scrollY; S.dr = d.dr; render(); scrollTo(0, 0); }
   else if (d.paid) markPaid(t);
