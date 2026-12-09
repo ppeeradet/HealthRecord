@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '7';
+const VERSION = '8';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -81,7 +81,7 @@ function field(f, v) {
 }
 const placeList = kind => uniq([...PLACES, ...rows(kind).map(r => r.place)]);
 const FORMS = {
-  body: () => [['date', 'วันที่', 'date'], ['weight', 'น้ำหนัก (กก.)', 'number'], ['waist', 'รอบเอว (ซม.)', 'number'], ['sys', 'ความดันตัวบน', 'number'], ['dia', 'ความดันตัวล่าง', 'number'], ['pulse', 'ชีพจร', 'number'], ['place', 'วัดที่ไหน / เครื่องไหน', 'select', placeList('body')], ['note', 'หมายเหตุ']],
+  body: () => [['date', 'วันที่', 'date'], ['weight', 'น้ำหนัก (กก.)', 'number'], ['sys', 'ความดันตัวบน', 'number'], ['dia', 'ความดันตัวล่าง', 'number'], ['pulse', 'ชีพจร', 'number'], ['place', 'วัดที่ไหน / เครื่องไหน', 'select', placeList('body')], ['note', 'หมายเหตุ']],
   lab: () => [['date', 'วันที่ตรวจ', 'date'], ['test', 'รายการ', 'select', uniq([...TESTS.map(t => t[0]), ...rows('lab').map(r => r.test)])], ['value', 'ค่า', 'number'], ['unit', 'หน่วย'], ['low', 'ช่วงอ้างอิง ต่ำสุด', 'number'], ['high', 'ช่วงอ้างอิง สูงสุด', 'number'], ['place', 'แล็บ', 'select', placeList('lab')], ['note', 'หมายเหตุ']],
   exercise: () => [['date', 'วันที่', 'date'], ['type', 'กิจกรรม', 'select', uniq([...EXERCISES, ...rows('exercise').map(r => r.type)])], ['minutes', 'เวลา (นาที)', 'number'], ['distance', 'ระยะทาง (ม.) ถ้ามี', 'number'], ['note', 'หมายเหตุ / อาการ']],
   med: () => [['name', 'ชื่อยา / อาหารเสริม'], ['dose', 'ขนาด'], ['how', 'วิธีใช้'], ['date', 'วันที่เริ่ม', 'date'], ['stop', 'วันที่หยุด (ถ้าหยุดแล้ว)', 'date'], ['note', 'หมายเหตุ']],
@@ -92,7 +92,7 @@ const FORMS = {
 };
 const need = (key, msg) => r => has(r[key]) ? '' : msg;
 const REQUIRED = {
-  body: r => ['weight', 'waist', 'sys', 'dia', 'pulse'].some(k => has(r[k])) ? (has(r.sys) !== has(r.dia) ? 'ความดันต้องใส่ทั้งตัวบนและตัวล่าง' : '') : 'ใส่ค่าอย่างน้อย 1 อย่าง',
+  body: r => ['weight', 'sys', 'dia', 'pulse'].some(k => has(r[k])) ? (has(r.sys) !== has(r.dia) ? 'ความดันต้องใส่ทั้งตัวบนและตัวล่าง' : '') : 'ใส่ค่าอย่างน้อย 1 อย่าง',
   lab: r => r.test && has(r.value) ? '' : 'เลือกรายการและใส่ค่า',
   exercise: r => r.type && has(r.minutes) ? '' : 'เลือกกิจกรรมและใส่เวลา',
   med: need('name', 'ใส่ชื่อยา'), medical: r => r.title || r.type ? '' : 'เลือกประเภทหรือใส่เรื่อง',
@@ -221,9 +221,9 @@ const latest = (key) => rows('body').filter(r => has(r[key])).pop();
 function tiles() {
   const p = S.data.profile, w = latest('weight'), bp = latest('sys'), b = w ? Calc.bmi(w.weight, num(p.height)) : null;
   return `<div class="tiles">
-    <div class="tile"><span>น้ำหนัก (กก.)</span><b>${w ? short(w.weight) : '–'}</b><span>${w ? th(w.date) : ''}</span></div>
-    <div class="tile ${Calc.bmiLevel(b)}"><span>BMI</span><b>${b ? nf(b, 1) : '–'}</b><span>${Calc.bmiLabel(b)}</span></div>
-    <div class="tile ${bp ? bpOf(bp) : ''}"><span>ความดัน</span><b style="font-size:22px">${bp ? `${bp.sys}/${bp.dia}` : '–'}</b><span>${bp ? esc(bp.place || '') : ''}</span></div></div>`;
+    <div class="tile tap" tabindex="0" role="button" data-add="weight" aria-label="เพิ่มน้ำหนัก"><span>น้ำหนัก (กก.) ＋</span><b>${w ? short(w.weight) : '–'}</b><span>${w ? th(w.date) : ''}</span></div>
+    <div class="tile tap ${Calc.bmiLevel(b)}" tabindex="0" role="button" data-add="weight" aria-label="เพิ่มน้ำหนัก"><span>BMI</span><b>${b ? nf(b, 1) : '–'}</b><span>${Calc.bmiLabel(b)}</span></div>
+    <div class="tile tap ${bp ? bpOf(bp) : ''}" tabindex="0" role="button" data-add="bp" aria-label="เพิ่มความดัน"><span>ความดัน ＋</span><b style="font-size:22px">${bp ? `${bp.sys}/${bp.dia}` : '–'}</b><span>${bp ? esc(bp.place || '') : ''}</span></div></div>`;
 }
 const latestLabs = () => { const m = new Map(); for (const r of rows('lab')) m.set(r.test, r); return [...m.values()]; };
 function viewHome() {
@@ -260,15 +260,13 @@ function bodyTable(list) {
   };
   const cells = {
     weight: (r, i) => { const b = Calc.bmi(num(r.weight), num(p.height)); return [`<b>${short(r.weight)}</b>`, change(r, i), val(Calc.bmiLevel(b), b ? nf(b, 1) : '–')]; },
-    waist: (r, i) => [val(Calc.waistLevel(num(r.waist)), short(r.waist)), change(r, i)],
     bp: r => [has(r.sys) ? val(bpOf(r), `${short(r.sys)}/${short(r.dia)}`) : '–', has(r.pulse) ? short(r.pulse) : '–']
   };
-  const head = { weight: ['กก.', 'เปลี่ยน', 'BMI'], waist: ['ซม.', 'เปลี่ยน'], bp: ['ความดัน', 'ชีพจร'] }[m];
+  const head = { weight: ['กก.', 'เปลี่ยน', 'BMI'], bp: ['ความดัน', 'ชีพจร'] }[m];
   const body = data.map((r, i) => ({ r, i })).reverse().slice(0, S.shown).map(({ r, i }) =>
     `<tr class="tap" tabindex="0" data-edit="body" data-id="${esc(r.id)}"><td><i class="dot" style="background:${COLORS[places.indexOf(r.place || 'ไม่ระบุ') % COLORS.length]}"></i>${th(r.date)}${sub([r.place || 'ไม่ระบุ', r.note])}</td>${cells[m](r, i).map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
   const legend = {
     weight: `${val('ok', 'BMI 18.5–22.9')} ${val('soon', '23–24.9 / ต่ำกว่า 18.5')} ${val('over', '25 ขึ้นไป')}`,
-    waist: `${val('ok', 'ต่ำกว่า 90')} ${val('over', '90 ขึ้นไป')}`,
     bp: `${val('ok', 'ปกติ')} ${val('soon', 'เฝ้าระวัง')} ${val('over', 'สูง')}<small>ที่บ้าน: เฝ้าระวังตั้งแต่ 125/75 สูงตั้งแต่ 135/85 · ที่อื่น: 130/80 และ 140/90 · ค่าครั้งเดียวไม่ใช่การวินิจฉัย</small>`
   }[m];
   const goal = m === 'weight' && num(p.targetHigh) > 0 ? ` · เป้า ${short(p.targetLow)}–${short(p.targetHigh)} กก.` : '';
@@ -285,7 +283,7 @@ function viewBody() {
   } else {
     graph = chart(byPlace(list, S.metric), S.metric === 'weight' ? 'กก.' : 'ซม.', S.metric === 'weight' ? [num(p.targetLow) || null, num(p.targetHigh) || null] : []);
   }
-  $('#view').innerHTML = `${tiles()}${formHtml('body')}<div class="card"><h2>📋 บันทึกร่างกาย</h2>${seg('metric', [['weight', 'น้ำหนัก'], ['waist', 'รอบเอว'], ['bp', 'ความดัน']])}${bodyTable(list)}</div>
+  $('#view').innerHTML = `${tiles()}${formHtml('body')}<div class="card"><h2>📋 บันทึกร่างกาย</h2>${seg('metric', [['weight', 'น้ำหนัก'], ['bp', 'ความดัน']])}${bodyTable(list)}</div>
     <div class="card"><details><summary>📈 ดูกราฟ</summary>${graph}<div class="hint">เส้นแยกตามที่วัด ให้ดูแนวโน้มภายในเส้นเดียวกัน</div></details></div>`;
 }
 
@@ -318,7 +316,6 @@ function overview() {
   const bodyRows = [
     line('น้ำหนัก', 'กก.', of('weight'), r => `<b>${short(r.weight)}</b>`, num(p.targetHigh) > 0 ? `เป้า ${short(p.targetLow)}–${short(p.targetHigh)}` : '–', go('weight')),
     line('BMI', '', of('weight').filter(r => bmi(r)), r => val(Calc.bmiLevel(bmi(r)), nf(bmi(r), 1)), '18.5–22.9', go('weight')),
-    line('รอบเอว', 'ซม.', of('waist'), r => val(Calc.waistLevel(num(r.waist)), short(r.waist)), '&lt;90', go('waist')),
     line('ความดัน', 'mmHg', of('sys'), r => val(bpOf(r), `${short(r.sys)}/${short(r.dia)}`), 'บ้าน &lt;125/75<br>ที่อื่น &lt;130/80', go('bp')),
     line('ชีพจร', 'ครั้ง/นาที', of('pulse'), r => `<b>${short(r.pulse)}</b>`, '60–100', go('bp'))
   ].join('');
@@ -723,7 +720,7 @@ function render() {
 }
 
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-go],[data-edit],[data-set],[data-test],[data-body],[data-tip],[data-doc],[data-zoom],[data-ins],[data-dr],[data-paid],[data-back],#more,#themeBtn,#gear');
+  const t = e.target.closest('[data-go],[data-add],[data-edit],[data-set],[data-test],[data-body],[data-tip],[data-doc],[data-zoom],[data-ins],[data-dr],[data-paid],[data-back],#more,#themeBtn,#gear');
   if (!t) return;
   const d = t.dataset;
   const redraw = () => { const y = scrollY; render(); scrollTo(0, y); };
@@ -731,6 +728,11 @@ document.addEventListener('click', e => {
   else if (!S.cfg || !S.data) return;
   else if (t.id === 'gear') go('settings');
   else if (d.go) go(d.go);
+  else if (d.add) {
+    S.metric = d.add; go('body');
+    const input = $(d.add === 'bp' ? '#f_sys' : '#f_weight');
+    if (input) { input.closest('details').open = true; input.closest('.card').scrollIntoView(); input.focus({ preventScroll: true }); }
+  }
   else if ('back' in d) goBack();
   else if (d.edit) { S.backY = scrollY; S.editing = { kind: d.edit, row: S.data[d.edit].find(r => r.id === d.id) }; render(); scrollTo(0, 0); }
   else if (d.set) { S[d.set] = d.val; if (d.set === 'group') S.test = ''; S.shown = 10; redraw(); }

@@ -9,8 +9,8 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b8f79">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="touch" href="icon-180.png?v=7">
-<link rel="icon" href="icon-180.png?v=7">
+<link rel="apple-touch-icon" id="touch" href="icon-180.png?v=8">
+<link rel="icon" href="icon-180.png?v=8">
 <title>Health Rec</title>
 <style>
 :root{color-scheme:light;--ink:#3a2140;--mute:#7d6383;--card:#fff;--good:#14683a;--goodbg:#d5f6e0;--warn:#8a4a00;--warnbg:#ffedbd;--bad:#b3123b;--badbg:#ffdbe3}
@@ -92,12 +92,13 @@ td.out{color:var(--bad);font-weight:700}.lab td,.lab th{white-space:nowrap;font-
 .btable.all td,.btable.all th{padding:7px 2px;font-size:14px}.btable.all td.ref{font-size:12px;color:var(--mute);white-space:nowrap}.btable.all td small{font-size:11px}
 .btable tr.grp td{color:var(--acc);font-weight:700;background:var(--soft);text-align:left;padding:5px 8px}
 .lab .val{padding:1px 5px;font-weight:600}.lab td small{font-size:11px}
+.tile.tap{cursor:pointer}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.grid2>div{min-width:0}
 </style>
 </head>
 <body>
 <header><div class="who">
-  <img id="avatar" src="icon-180.png?v=7" alt="">
+  <img id="avatar" src="icon-180.png?v=8" alt="">
   <div class="grow"><h1>Health Rec</h1><p id="age"></p></div>
   <button id="themeBtn" aria-label="สลับธีม">🎨</button>
   <button id="gear" aria-label="ตั้งค่า">⚙️</button>
@@ -105,7 +106,7 @@ td.out{color:var(--bad);font-weight:700}.lab td,.lab th{white-space:nowrap;font-
 <main id="view" aria-live="polite"></main>
 <div id="toast" hidden role="status"></div>
 <nav id="nav"></nav>
-<script src="calc.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="calc.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

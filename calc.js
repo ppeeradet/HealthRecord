@@ -22,8 +22,6 @@ const Calc = (() => {
     const [ws, wd, hs, hd] = home ? [125, 75, 135, 85] : [130, 80, 140, 90];
     return sys >= hs || dia >= hd ? 'over' : sys >= ws || dia >= wd ? 'soon' : 'ok';
   };
-  // รอบเอวชายเอเชีย
-  const waistLevel = w => !(w > 0) ? '' : w >= 90 ? 'over' : 'ok';
-  return { days, age, bmi, bmiLabel, flag, bmiLevel, bpLevel, waistLevel };
+  return { days, age, bmi, bmiLabel, flag, bmiLevel, bpLevel };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
