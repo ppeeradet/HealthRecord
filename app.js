@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '10';
+const VERSION = '11';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -352,8 +352,12 @@ function overview() {
   ];
   const groups = uniq([...TESTS.map(t => t[2]), ...lab.map(r => groupOf(r.test))]);
   return `${matrix('ร่างกาย', bodyLines)}${groups.map(g => matrix(g, labLines(lab.filter(r => groupOf(r.test) === g)))).join('')}
-    <div class="card"><div class="legend2">${val('ok', 'อยู่ในเกณฑ์')} ${val('soon', 'เฝ้าระวัง')} ${val('over', 'นอกเกณฑ์')} ${val('none', 'ไม่มีเกณฑ์')}</div>
-    <div class="hint">ล่าสุดอยู่ซ้าย · แตะแถวเพื่อดูประวัติ · เกณฑ์แล็บตามใบผลล่าสุดที่ระบุช่วงไว้ (ไม่ใช่เป้าที่แพทย์ตั้งให้เฉพาะคุณ)</div></div>`;
+    ${labLegend()}`;
+}
+// คำอธิบายสี ใช้ทุกหมวดในแท็บแล็บ
+function labLegend() {
+  return `<div class="card"><div class="legend2">${val('ok', 'อยู่ในเกณฑ์')} ${val('soon', 'เฝ้าระวัง')} ${val('over', 'นอกเกณฑ์')} ${val('none', 'ไม่มีเกณฑ์')}</div>
+    <div class="hint">ล่าสุดอยู่ซ้าย · แตะแถวเพื่อดูกราฟและประวัติ · เกณฑ์แล็บตามใบผลล่าสุดที่ระบุช่วงไว้ (ไม่ใช่เป้าที่แพทย์ตั้งให้เฉพาะคุณ)</div></div>`;
 }
 function labPanel() {
   const names = TESTS.filter(t => t[2] === S.group).map(t => t[0]);
@@ -407,7 +411,7 @@ function viewLab() {
   const detail = last ? `<div class="card" id="detail"><h2>📈 ${esc(S.test)} (${esc(last.unit)})</h2>${chart(byPlace(one, 'value'), last.unit, [has(last.low) ? last.low : null, has(last.high) ? last.high : null])}</div>
     ${history('lab', one, r => [`${th(r.date)}${sub([r.place, r.note])}`, `${short(r.value)} ${esc(r.unit)}<small>${has(r.low) || has(r.high) ? `เกณฑ์ ${refText(r)}` : ''}</small>`], esc(S.test))}` : '';
   $('#view').innerHTML = `${chips}
-    ${table}${detail}${labPanel()}${formHtml('lab')}`;
+    ${table}${labLegend()}${detail}${labPanel()}${formHtml('lab')}`;
 }
 
 function viewExercise() {
