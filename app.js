@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '13';
+const VERSION = '14';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -45,7 +45,8 @@ const TESTS = [
 const PROFILE = [['fullName', 'ชื่อ-นามสกุล'], ['birth', 'วันเกิด', 'date'], ['height', 'ส่วนสูง (ซม.)', 'number'], ['targetLow', 'น้ำหนักเป้าหมาย ต่ำสุด (กก.)', 'number'], ['targetHigh', 'น้ำหนักเป้าหมาย สูงสุด (กก.)', 'number'], ['bloodType', 'หมู่เลือด'], ['drugAllergy', 'แพ้ยา'], ['otherAllergy', 'แพ้อาหาร / อื่นๆ'], ['disease', 'โรคประจำตัว'], ['limitation', 'ข้อจำกัดทางกาย'], ['hospital', 'โรงพยาบาลประจำ'], ['doctor', 'แพทย์ประจำ'], ['hn', 'เลขประจำตัวผู้ป่วย (HN)'], ...[1, 2].flatMap(n => [[`contact${n}Name`, `ผู้ติดต่อฉุกเฉิน ${n} — ชื่อ`], [`contact${n}Rel`, 'ความสัมพันธ์'], [`contact${n}`, 'เบอร์โทร', 'tel']])];
 const NUMERIC = ['weight', 'waist', 'sys', 'dia', 'pulse', 'value', 'low', 'high', 'minutes', 'distance', 'plt', 'hb', 'cost'];
 
-const S = { cfg: store.get('cfg'), data: store.get('data'), tab: 'home', metric: 'weight', group: 'รวม', test: '', place: '', sub: 'visit', dirty: false, synced: null, editing: null, prefill: null, busy: false, shown: 10 };
+const PAGE = 5; // จำนวนรายการประวัติต่อการกดหนึ่งครั้ง
+const S = { cfg: store.get('cfg'), data: store.get('data'), tab: 'home', metric: 'weight', group: 'รวม', test: '', place: '', sub: 'visit', dirty: false, synced: null, editing: null, prefill: null, busy: false, shown: PAGE };
 const theme = () => store.get('theme') === 'blue' ? 'blue' : 'teal';
 function applyTheme() {
   document.documentElement.dataset.theme = theme();
@@ -75,7 +76,7 @@ function goBack() {
   S.editing = null; S.ins = null; S.dr = null; S.prefill = null;
   render(); scrollTo(0, S.backY || 0);
 }
-function go(tab) { if (tab === 'settings' && S.tab !== 'settings') { S.from = S.tab; S.backY = scrollY; } S.ins = null; S.dr = null; S.tab = tab; S.editing = null; S.prefill = null; S.shown = 10; render(); scrollTo(0, 0); }
+function go(tab) { if (tab === 'settings' && S.tab !== 'settings') { S.from = S.tab; S.backY = scrollY; } S.ins = null; S.dr = null; S.tab = tab; S.editing = null; S.prefill = null; S.shown = PAGE; render(); scrollTo(0, 0); }
 
 /* ---------- ฟอร์มกลาง: เพิ่ม/แก้/ลบ ใช้ร่วมกันทุกประเภท ---------- */
 function field(f, v) {
@@ -187,10 +188,11 @@ function bindForm() {
     send('remove', { kind, id: old.id }, 'ลบแล้ว (กู้ได้จากแท็บถังขยะใน Sheet)');
   };
 }
+const moreBtn = total => total > S.shown ? `<button type="button" class="link" id="more">ดูเพิ่มอีก ${Math.min(PAGE, total - S.shown)} รายการ</button>` : '';
 function history(kind, list, line, title = 'ประวัติ') {
   if (!list.length) return `<div class="card"><h2>${title}</h2><div class="hint">ยังไม่มีรายการ</div></div>`;
   const items = [...list].reverse().slice(0, S.shown);
-  return `<div class="card"><h2>${title} (${list.length})</h2><div class="hint">แตะเพื่อแก้ไขหรือลบ</div><ul>${items.map(r => { const [a, b] = line(r); return `<li class="tap" tabindex="0" role="button" data-edit="${kind}" data-id="${esc(r.id)}"><span>${a}</span><span>${b}</span></li>`; }).join('')}</ul>${list.length > S.shown ? '<button type="button" class="link" id="more">ดูเพิ่ม</button>' : ''}</div>`;
+  return `<div class="card"><h2>${title} (${list.length})</h2><div class="hint">แตะเพื่อแก้ไขหรือลบ</div><ul>${items.map(r => { const [a, b] = line(r); return `<li class="tap" tabindex="0" role="button" data-edit="${kind}" data-id="${esc(r.id)}"><span>${a}</span><span>${b}</span></li>`; }).join('')}</ul>${moreBtn(list.length)}</div>`;
 }
 const sub = parts => `<small>${linkify(esc(parts.filter(Boolean).join(' · ')))}</small>`;
 const seg = (key, list) => `<div class="seg">${list.map(([v, n]) => `<button type="button" data-set="${key}" data-val="${esc(v)}" aria-pressed="${S[key] === v}">${n}</button>`).join('')}</div>`;
@@ -324,7 +326,7 @@ function bodyTable(list) {
   }[m];
   const goal = m === 'weight' && num(p.targetHigh) > 0 ? ` · เป้า ${short(p.targetLow)}–${short(p.targetHigh)} กก.` : '';
   return `<table class="btable"><tr><th>วันที่ / ที่วัด</th>${head.map(h => `<th>${h}</th>`).join('')}</tr>${body}</table>
-    ${data.length > S.shown ? '<button type="button" class="link" id="more">ดูเพิ่ม</button>' : ''}<div class="legend2">${legend}</div><div class="hint">แตะแถวเพื่อแก้ไขหรือลบ${m === 'bp' ? '' : ' · "เปลี่ยน" เทียบกับครั้งก่อนจากที่วัดเดียวกัน'}${goal}</div>`;
+    ${moreBtn(data.length)}<div class="legend2">${legend}</div><div class="hint">แตะแถวเพื่อแก้ไขหรือลบ${m === 'bp' ? '' : ' · "เปลี่ยน" เทียบกับครั้งก่อนจากที่วัดเดียวกัน'}${goal}</div>`;
 }
 
 function viewBody() {
@@ -812,9 +814,9 @@ document.addEventListener('click', e => {
   }
   else if ('back' in d) goBack();
   else if (d.edit) { S.backY = scrollY; S.editing = { kind: d.edit, row: S.data[d.edit].find(r => r.id === d.id) }; render(); scrollTo(0, 0); }
-  else if (d.set) { S[d.set] = d.val; if (d.set === 'group') S.test = ''; S.shown = 10; redraw(); }
-  else if (d.body) { S.tab = 'body'; S.editing = null; S.metric = d.body; S.shown = 10; render(); }
-  else if (d.test) { S.tab = 'lab'; S.editing = null; S.group = groupOf(d.test); S.test = d.test; render(); $('#detail')?.scrollIntoView(); }
+  else if (d.set) { S[d.set] = d.val; if (d.set === 'group') S.test = ''; S.shown = PAGE; redraw(); }
+  else if (d.body) { S.tab = 'body'; S.editing = null; S.metric = d.body; S.shown = PAGE; render(); }
+  else if (d.test) { S.tab = 'lab'; S.editing = null; S.group = groupOf(d.test); S.test = d.test; S.shown = PAGE; render(); $('#detail')?.scrollIntoView(); }
   else if (d.tip) { const tip = $('#tip'); if (tip) tip.textContent = d.tip; }
   else if (d.doc) { S.doc = S.doc === d.doc ? null : d.doc; S.zoom = false; redraw(); }
   else if (d.zoom) { S.zoom = !S.zoom; redraw(); }
@@ -822,7 +824,7 @@ document.addEventListener('click', e => {
   else if (d.ins) { S.backY = scrollY; S.ins = d.ins; render(); scrollTo(0, 0); }
   else if (d.dr) { S.backY = scrollY; S.dr = d.dr; render(); scrollTo(0, 0); }
   else if (d.paid) markPaid(t);
-  else if (t.id === 'more') { S.shown += 40; redraw(); }
+  else if (t.id === 'more') { S.shown += PAGE; redraw(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.tap')) e.target.click(); });
 
