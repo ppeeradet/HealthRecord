@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '12';
+const VERSION = '13';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,7 +16,7 @@ const linkify = (html, other = x => x) => String(html).split(URL_RE).map((part, 
 const text = v => linkify(esc(v)).replace(/\n/g, '<br>');
 const nf = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
 const num = v => v === '' || v == null ? NaN : Number(v);
-const short = n => Number.isFinite(num(n)) ? String(+num(n).toFixed(2)) : '–';
+const short = n => Number.isFinite(num(n)) ? String(+num(n).toFixed(3)) : '–';
 const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const th = iso => { if (!iso) return '–'; const [y, m, d] = iso.split('-').map(Number); return `${d} ${MON[m - 1]} ${y + 543}`; };
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
