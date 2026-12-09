@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '15';
+const VERSION = '16';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -213,7 +213,7 @@ function chart(series, unit, band = []) {
   const W = 360, H = 230, L = 40, R = 10, T = 8, B = 22;
   const x = d => L + (t(d) - x0) / (x1 - x0) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
   // เส้นแกนตั้งใช้ช่วงลงตัว 1, 2, 5 และทศนิยมตามช่วง ตัวเลขจึงไม่ซ้ำกันและตรงกับตำแหน่งเส้น
-  const rough = (hi - lo) / 5, unit10 = 10 ** Math.floor(Math.log10(rough));
+  const rough = (hi - lo) / 6, unit10 = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 5, 10].map(m => m * unit10).find(v => v >= rough * 0.999);
   const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
   let g = '';
@@ -221,13 +221,14 @@ function chart(series, unit, band = []) {
   band.forEach(v => { if (has(v)) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#c2185b" stroke-dasharray="5 4"/>`; });
   const dates = all.map(p => p.date).sort();
   g += `<text x="${L}" y="${H - 6}">${th(dates[0])}</text>${dates.length > 1 && dates[0] !== dates.at(-1) ? `<text x="${W - R}" y="${H - 6}" text-anchor="end">${th(dates.at(-1))}</text>` : ''}`;
-  const lines = series.map((s, i) => {
-    const c = COLORS[i % COLORS.length], pts = [...s.pts].sort((a, b) => a.date.localeCompare(b.date));
-    return `<path stroke-opacity="${s.name === 'ไม่ระบุ' ? 0 : 1}" d="${pts.map((p, j) => (j ? 'L' : 'M') + x(p.date).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="2.2"/>` +
-      pts.map(p => `<circle cx="${x(p.date).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3.5" fill="${c}"/><circle cx="${x(p.date).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="9" fill="transparent" data-tip="${esc(`${th(p.date)} · ${short(p.v)} ${unit} · ${s.name}`)}"/>`).join('');
+  // เส้นเดียวเรียงตามวันที่ วันที่มีหลายค่าใช้ค่าเฉลี่ย ส่วนจุดยังแสดงทุกค่าและใช้สีบอกที่วัด
+  const trend = uniq(all.map(p => p.date)).sort().map(date => { const v = all.filter(p => p.date === date).map(p => p.v); return { date, v: v.reduce((a, b) => a + b, 0) / v.length }; });
+  const lines = `<path d="${trend.map((p, j) => (j ? 'L' : 'M') + x(p.date).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('')}" fill="none" stroke="#6b7c85" stroke-width="2.2"/>` + series.map((s, i) => {
+    const c = COLORS[i % COLORS.length];
+    return s.pts.map(p => `<circle cx="${x(p.date).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4" fill="${c}"/><circle cx="${x(p.date).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="9" fill="transparent" data-tip="${esc(`${th(p.date)} · ${short(p.v)} ${unit} · ${s.name}`)}"/>`).join('');
   }).join('');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟ ${esc(unit)} ตามเวลา">${g}${lines}</svg>
-    <div class="legend">${series.map((s, i) => `<span><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(s.name)}</span>`).join('')}</div>
+    <div class="legend">${series.map((s, i) => `<span><i style="background:${COLORS[i % COLORS.length]};width:9px;height:9px;border-radius:50%"></i>${esc(s.name)}</span>`).join('')}</div>
     <div class="hint" id="tip">แตะจุดเพื่อดูค่า${band.some(has) ? ' · เส้นประคือเป้า/ช่วงอ้างอิง' : ''}</div>`;
 }
 const byPlace = (list, key) => uniq(list.map(r => r.place || 'ไม่ระบุ')).map(name => ({ name, pts: list.filter(r => (r.place || 'ไม่ระบุ') === name && has(r[key])).map(r => ({ date: r.date, v: Number(r[key]) })) }));
@@ -342,7 +343,7 @@ function viewBody() {
     graph = chart(byPlace(list, S.metric), S.metric === 'weight' ? 'กก.' : 'ซม.', S.metric === 'weight' ? [num(p.targetLow) || null, num(p.targetHigh) || null] : []);
   }
   $('#view').innerHTML = `${tiles()}${formHtml('body')}<div class="card"><h2>📋 บันทึกร่างกาย</h2>${seg('metric', [['weight', 'น้ำหนัก'], ['bp', 'ความดัน']])}${bodyTable(list)}</div>
-    <div class="card"><details><summary>📈 ดูกราฟ</summary>${graph}<div class="hint">เส้นแยกตามที่วัด ให้ดูแนวโน้มภายในเส้นเดียวกัน</div></details></div>`;
+    <div class="card"><details><summary>📈 ดูกราฟ</summary>${graph}<div class="hint">สีจุดบอกที่วัด · เส้นลากตามวันที่ (วันที่มีหลายค่าใช้ค่าเฉลี่ย) · ต่างที่ต่างเครื่อง ส่วนต่างเล็กน้อยอย่าเพิ่งตีความ</div></details></div>`;
 }
 
 const groupOf = test => TESTS.find(t => t[0] === test)?.[2] || OTHER;
